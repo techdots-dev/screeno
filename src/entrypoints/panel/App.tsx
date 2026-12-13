@@ -7,7 +7,6 @@ import {
   ChevronDown,
   FolderOpen,
   Info,
-  LayoutGrid,
   Mic,
   MicOff,
   Monitor,
@@ -16,7 +15,6 @@ import {
   Settings,
   Square,
   TriangleAlert,
-  Video,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -509,38 +507,35 @@ export function App() {
       <LiveRegion message={announce} />
 
       {/* Top: Record / Your videos pill switch */}
-      <header className="relative flex items-center justify-center px-4 pt-3 pb-3">
-        <div className="bg-muted flex rounded-full p-1" role="tablist" aria-label="Screeno">
+      <header className="flex items-center gap-1 px-2 pt-3 pb-3">
+        <DragHandle />
+        <div className="bg-muted mx-auto flex rounded-full p-1" role="tablist" aria-label="Screeno">
           {(
             [
-              ['record', 'Record', Video],
-              ['videos', 'Your videos', LayoutGrid],
-              ['settings', 'Settings', Settings],
+              ['record', 'Record'],
+              ['videos', 'Your videos'],
+              ['settings', 'Settings'],
             ] as const
-          ).map(([value, label, Icon]) => (
+          ).map(([value, label]) => (
             <button
               key={value}
               type="button"
               role="tab"
               aria-selected={view === value}
+              aria-label={label}
+              title={label}
               onClick={() => setView(value)}
-              className={`focus-visible:ring-ring/50 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium outline-none focus-visible:ring-[3px] ${
+              className={`focus-visible:ring-ring/50 flex items-center justify-center rounded-full py-1.5 text-sm whitespace-nowrap font-medium outline-none focus-visible:ring-[3px] ${'px-2.5'} ${
                 view === value
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-foreground/70 hover:text-foreground'
               }`}
             >
-              <Icon className="size-4" />
-              <span className={value === 'settings' ? 'sr-only' : undefined}>{label}</span>
+              {value === 'settings' ? <Settings className="size-4" /> : label}
             </button>
           ))}
         </div>
-        <div className="absolute top-3 left-2">
-          <DragHandle />
-        </div>
-        <div className="absolute top-3 right-2">
-          <CloseButton />
-        </div>
+        <CloseButton />
       </header>
 
       {view === 'settings' ? (
