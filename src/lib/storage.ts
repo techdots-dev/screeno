@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Mode, RecordingMeta, Session } from './types';
+import type { HistoryEntry, Mode, RecordingMeta, Session } from './types';
 
 /** Typed wrapper over chrome.storage. No state library. */
 export interface LocalSchema {
@@ -7,12 +7,13 @@ export interface LocalSchema {
   /** '' means no microphone. */
   micDeviceId: string;
   recordings: RecordingMeta[];
+  history: HistoryEntry[];
 }
 export interface SessionSchema {
   session: Session | null;
 }
 
-export const DEFAULTS: LocalSchema = { mode: 'tab', micDeviceId: '', recordings: [] };
+export const DEFAULTS: LocalSchema = { mode: 'tab', micDeviceId: '', recordings: [], history: [] };
 
 export async function getLocal<K extends keyof LocalSchema>(key: K): Promise<LocalSchema[K]> {
   const r = await chrome.storage.local.get(key);
@@ -72,4 +73,8 @@ export function useSession() {
 
 export function useRecordings() {
   return useStored<RecordingMeta[]>('local', 'recordings', [], () => getLocal('recordings'));
+}
+
+export function useHistory() {
+  return useStored<HistoryEntry[]>('local', 'history', [], () => getLocal('history'));
 }

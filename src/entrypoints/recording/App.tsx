@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, FolderOpen, Trash2, TriangleAlert } from 'lucide-react';
+import { Download, FolderOpen, Trash2, TriangleAlert, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import {
@@ -29,8 +30,8 @@ import { formatBytes, formatElapsed } from '@/lib/format';
 import { sendToBackground } from '@/lib/messages';
 import { getFileByName } from '@/lib/opfs';
 import { needsAttention } from '@/lib/recordings';
-import { useRecordings } from '@/lib/storage';
-import { privateFileName, type RecordingMeta } from '@/lib/types';
+import { useHistory, useRecordings } from '@/lib/storage';
+import { privateFileName, type HistoryEntry, type RecordingMeta } from '@/lib/types';
 
 const date = (t: number) => new Date(t).toLocaleString();
 
@@ -265,14 +266,130 @@ function HeldList({ items }: { items: RecordingMeta[] }) {
   );
 }
 
+/** Whether the file still exists in Downloads. The user may have moved or deleted it. */
+function useExists(entries: HistoryEntry[]) {
+  const [exists, setExists] = useState<Record<number, boolean>>({});
+  const key = entries.map((e) => e.downloadId).join(',');
+  useEffect(() => {
+    let alive = true;
+    Promise.all(
+      entries.map(async (e) => {
+        const [item] = await chrome.downloads.search({ id: e.downloadId });
+        return [e.downloadId, Boolean(item?.exists)] as const;
+      }),
+    ).then((pairs) => alive && setExists(Object.fromEntries(pairs)));
+    return () => {
+      alive = false;
+    };
+    // `key` stands in for the list identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return exists;
+}
+
+function HistoryTable({ items }: { items: HistoryEntry[] }) {
+  const exists = useExists(items);
+  if (items.length === 0) {
+    return (
+      <p className="text-muted-foreground">
+        No recordings yet. Finished recordings go to your Downloads folder.
+      </p>
+    );
+  }
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Name</TableHead>
+          <TableHead>Date</TableHead>
+          <TableHead>Length</TableHead>
+          <TableHead>Size</TableHead>
+          <TableHead>File</TableHead>
+          <TableHead className="text-right">Actions</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {items.map((h) => {
+          const there = exists[h.downloadId] ?? true;
+          return (
+            <TableRow key={h.id}>
+              <TableCell className="font-medium">{h.name}</TableCell>
+              <TableCell>{date(h.createdAt)}</TableCell>
+              <TableCell>{formatElapsed(h.durationMs)}</TableCell>
+              <TableCell>{formatBytes(h.bytes)}</TableCell>
+              <TableCell>
+                <Badge variant={there ? 'secondary' : 'outline'}>
+                  {there ? 'In Downloads' : 'Moved or deleted'}
+                </Badge>
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!there}
+                    onClick={() => sendToBackground('show-in-folder', { id: h.id })}
+                  >
+                    <FolderOpen />
+                    Show in folder
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      sendToBackground('remove-history', { id: h.id, deleteFile: false })
+                    }
+                  >
+                    <X />
+                    Remove from list
+                  </Button>
+                  {there && (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="outline" size="sm">
+                          <Trash2 />
+                          Delete file
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete this file from Downloads?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            {h.name} is deleted from your Downloads folder. This cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() =>
+                              sendToBackground('remove-history', { id: h.id, deleteFile: true })
+                            }
+                          >
+                            Delete file
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  )}
+                </div>
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}
+
 export function App() {
   const id = new URLSearchParams(location.search).get('id');
   const [recordings, ready] = useRecordings();
+  const [history] = useHistory();
   const meta = id ? recordings.find((r) => r.id === id) : undefined;
   const [deleted, setDeleted] = useState(false);
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
-      <h1 className="text-lg font-semibold">{id ? 'Recording' : 'Kept recordings'}</h1>
+      <h1 className="text-lg font-semibold">{id ? 'Recording' : 'Recordings'}</h1>
       {deleted ? (
         <p className="text-muted-foreground">Recording deleted.</p>
       ) : !ready ? null : id ? (
@@ -284,7 +401,18 @@ export function App() {
           </p>
         )
       ) : (
-        <HeldList items={recordings.filter(needsAttention)} />
+        <>
+          {recordings.some(needsAttention) && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-base font-semibold">Needs attention</h2>
+              <HeldList items={recordings.filter(needsAttention)} />
+            </section>
+          )}
+          <section className="flex flex-col gap-3">
+            <h2 className="text-base font-semibold">Recorded with Screeno</h2>
+            <HistoryTable items={history} />
+          </section>
+        </>
       )}
     </main>
   );

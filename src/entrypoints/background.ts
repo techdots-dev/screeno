@@ -15,6 +15,7 @@ import {
   deleteRecording,
   onDownloadChanged,
   reconcileOnBrowserStart,
+  removeFromHistory,
   saveRecording,
   showInFolder,
 } from '@/background/saving';
@@ -41,6 +42,10 @@ export default defineBackground({
       },
       'show-in-folder': async (m) => {
         await showInFolder(m.id);
+        return { ok: true };
+      },
+      'remove-history': async (m) => {
+        await removeFromHistory(m.id, m.deleteFile);
         return { ok: true };
       },
       tick: async (m) => {

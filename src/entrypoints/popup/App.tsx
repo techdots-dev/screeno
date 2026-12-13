@@ -211,7 +211,12 @@ export function App() {
   return (
     <main className="flex w-80 flex-col gap-4 p-4">
       <LiveRegion message={announce} />
-      <h1 className="text-sm font-semibold">Screeno</h1>
+      <header className="flex items-center justify-between">
+        <h1 className="text-sm font-semibold">Screeno</h1>
+        <Button variant="ghost" size="sm" onClick={openRecordingPage}>
+          Recordings
+        </Button>
+      </header>
 
       <div className="flex flex-col gap-2">
         <ToggleGroup

@@ -25,6 +25,8 @@ export interface BackgroundApi {
   'save-recording': { req: { id: string }; res: { ok: boolean; error?: string } };
   'delete-recording': { req: { id: string }; res: { ok: boolean } };
   'show-in-folder': { req: { id: string }; res: { ok: boolean } };
+  /** Remove a saved recording from the list, and optionally delete its file from Downloads. */
+  'remove-history': { req: { id: string; deleteFile: boolean }; res: { ok: boolean } };
   /** From the recorder, once a second. */
   tick: { req: { id: string; elapsedMs: number; bytes: number }; res: { ok: boolean } };
   /** From the recorder: the source ended on its own, or the recording must stop. */

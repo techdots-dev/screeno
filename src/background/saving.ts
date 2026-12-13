@@ -1,7 +1,10 @@
 import { sendToRecorder } from '@/lib/messages';
 import { deleteFileByName, getFileByName, listFileNames } from '@/lib/opfs';
 import {
+  addHistory,
   addRecording,
+  listHistory,
+  removeHistory,
   getRecording,
   listRecordings,
   removeRecording,
@@ -78,6 +81,14 @@ export async function onDownloadChanged(d: chrome.downloads.DownloadDelta) {
   if (!meta || meta.status !== 'saving') return;
   if (state === 'complete') {
     await updateRecording(meta.id, { status: 'saved', error: undefined });
+    await addHistory({
+      id: meta.id,
+      name: meta.name,
+      createdAt: meta.createdAt,
+      durationMs: meta.durationMs,
+      bytes: meta.bytes,
+      downloadId: d.id,
+    });
   } else {
     const code = d.error?.current ?? '';
     if (code === 'FILE_NO_SPACE') {
@@ -128,8 +139,18 @@ export async function deleteRecording(id: string) {
 }
 
 export async function showInFolder(id: string) {
-  const meta = await getRecording(id);
-  if (meta?.downloadId !== undefined) chrome.downloads.show(meta.downloadId);
+  const downloadId =
+    (await getRecording(id))?.downloadId ??
+    (await listHistory()).find((h) => h.id === id)?.downloadId;
+  if (downloadId !== undefined) chrome.downloads.show(downloadId);
+}
+
+/** Drops a saved recording from the list. The file in Downloads is deleted only when asked. */
+export async function removeFromHistory(id: string, deleteFile: boolean) {
+  const entry = (await listHistory()).find((h) => h.id === id);
+  if (entry && deleteFile) await chrome.downloads.removeFile(entry.downloadId).catch(() => {});
+  if (entry && deleteFile) await chrome.downloads.erase({ id: entry.downloadId }).catch(() => {});
+  await removeHistory(id);
 }
 
 /** FR-13: on browser start, live recordings become interrupted, finished ones are cleaned up. */
@@ -171,8 +192,17 @@ export async function reconcileOnBrowserStart() {
     } else if (meta.status === 'saving') {
       const [item] =
         meta.downloadId !== undefined ? await chrome.downloads.search({ id: meta.downloadId }) : [];
-      if (item?.state === 'complete') await updateRecording(meta.id, { status: 'saved' });
-      else if (item?.state === 'in_progress') continue;
+      if (item?.state === 'complete') {
+        await updateRecording(meta.id, { status: 'saved' });
+        await addHistory({
+          id: meta.id,
+          name: meta.name,
+          createdAt: meta.createdAt,
+          durationMs: meta.durationMs,
+          bytes: meta.bytes,
+          downloadId: item.id,
+        });
+      } else if (item?.state === 'in_progress') continue;
       else await updateRecording(meta.id, { status: 'failed', error: 'The save was interrupted.' });
     }
   }

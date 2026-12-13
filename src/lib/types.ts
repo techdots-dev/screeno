@@ -37,3 +37,13 @@ export interface RecordingMeta {
 }
 
 export const privateFileName = (m: Pick<RecordingMeta, 'id' | 'ext'>) => `${m.id}.${m.ext}`;
+
+/** A recording that was saved to Downloads. Kept so the recordings page can list it later. */
+export interface HistoryEntry {
+  id: string;
+  name: string;
+  createdAt: number;
+  durationMs: number;
+  bytes: number;
+  downloadId: number;
+}
