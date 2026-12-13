@@ -49,3 +49,21 @@ describe('names and formats', () => {
     expect(formatBytes(5 * 1024 ** 3)).toBe('5.0 GB');
   });
 });
+
+import { isCapturableUrl, describeCaptureError } from '@/lib/capturable';
+
+describe('isCapturableUrl', () => {
+  it('blocks browser pages and web stores', () => {
+    expect(isCapturableUrl('chrome://extensions')).toBe(false);
+    expect(isCapturableUrl('https://chromewebstore.google.com/detail/x')).toBe(false);
+    expect(isCapturableUrl('https://chrome.google.com/webstore/detail/x')).toBe(false);
+  });
+  it('allows normal pages', () => {
+    expect(isCapturableUrl('https://example.com/a')).toBe(true);
+    expect(isCapturableUrl('file:///tmp/a.html')).toBe(true);
+    expect(isCapturableUrl(undefined)).toBe(true);
+  });
+  it('explains a blocked screen in plain words', () => {
+    expect(describeCaptureError('NotReadableError', 'screen').kind).toBe('screen-permission');
+  });
+});

@@ -1,0 +1,67 @@
+import { test, expect } from './fixtures';
+import { openExtPage, recordingsOnDisk, seedRecording } from './helpers';
+
+test('held list shows an interrupted recording with Recover and save', async ({
+  context,
+  extensionId,
+}) => {
+  const seed = await openExtPage(context, extensionId, 'popup.html');
+  await seedRecording(seed, { id: 'aaaa', status: 'interrupted' });
+  const page = await openExtPage(context, extensionId, 'recording.html');
+  await expect(page.getByRole('heading', { name: 'Kept recordings' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Screeno 2026-12-13 10.00.00.mp4' })).toBeVisible();
+  await expect(page.getByText('Interrupted').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Recover and save' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Play' })).toBeVisible();
+});
+
+test('empty state when nothing is kept', async ({ context, extensionId }) => {
+  const page = await openExtPage(context, extensionId, 'recording.html');
+  await expect(
+    page.getByText('No recordings kept. Finished recordings go to your Downloads folder.'),
+  ).toBeVisible();
+});
+
+test('popup shows one Needs attention alert only when a recording is held', async ({
+  context,
+  extensionId,
+}) => {
+  const popup = await openExtPage(context, extensionId, 'popup.html');
+  await expect(popup.getByText('Needs attention')).toHaveCount(0);
+  await seedRecording(popup, { id: 'bbbb', status: 'failed' });
+  await expect(popup.getByText('Needs attention')).toBeVisible();
+});
+
+test('Recover and save downloads the file, then the private copy is cleaned up when the page closes', async ({
+  context,
+  extensionId,
+}) => {
+  test.setTimeout(60_000);
+  const seed = await openExtPage(context, extensionId, 'popup.html');
+  await seedRecording(seed, { id: 'cccc', status: 'interrupted', bytes: 3_000_000 });
+  const page = await openExtPage(context, extensionId, 'recording.html?id=cccc');
+  await expect(page.getByLabel('Recording player')).toBeVisible();
+  await page.getByRole('button', { name: 'Recover and save' }).click();
+  await expect(page.getByText('Saved to Downloads.')).toBeVisible({ timeout: 20_000 });
+  // Page still open, so the copy is kept and Save again still works.
+  expect(await recordingsOnDisk(seed)).toContain('cccc.mp4');
+  await page.close();
+  await expect.poll(() => recordingsOnDisk(seed), { timeout: 10_000 }).not.toContain('cccc.mp4');
+  const left = await seed.evaluate(
+    async () => (await chrome.storage.local.get('recordings')).recordings,
+  );
+  expect(left).toEqual([]);
+});
+
+test('Delete asks for confirmation, then removes the kept copy', async ({
+  context,
+  extensionId,
+}) => {
+  const seed = await openExtPage(context, extensionId, 'popup.html');
+  await seedRecording(seed, { id: 'dddd', status: 'failed' });
+  const page = await openExtPage(context, extensionId, 'recording.html?id=dddd');
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('Recording deleted.')).toBeVisible();
+  expect(await recordingsOnDisk(seed)).not.toContain('dddd.mp4');
+});
