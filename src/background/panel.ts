@@ -5,7 +5,10 @@
  * Pages that cannot be injected into (browser pages, web stores) fall back to the toolbar popup.
  */
 export async function openPanel(tab: chrome.tabs.Tab | undefined) {
-  if (tab?.id !== undefined) {
+  // While recording, never draw the panel inside the page: a shared tab or screen would record it.
+  // The real toolbar popup sits outside the page, so it is never captured.
+  const recording = (await chrome.storage.session.get('session')).session != null;
+  if (!recording && tab?.id !== undefined) {
     try {
       const saved = (await chrome.storage.local.get('panelPos')).panelPos as
         { left: number; top: number } | undefined;
