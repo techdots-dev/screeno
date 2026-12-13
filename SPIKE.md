@@ -38,3 +38,9 @@ Playwright's Chromium (v160, headless and headed, with `--allowlisted-extension-
 `NotFoundError: Requested device not found`, even from an extension page with the simplest constraints. So the real
 tab and screen capture checks cannot run under Playwright. They are in the README manual checklist. The
 orchestration around them (index, saving, cleanup, recovery, UI) is covered by Playwright with seeded files.
+
+## Screen mode picker (found in Brave)
+
+`chrome.desktopCapture.chooseDesktopMedia` from the service worker fails with "A target tab is required when called
+from a service worker context". Applied the spec fallback: the picker runs in a short-lived extension window and the
+resulting stream ID goes to the offscreen recorder. Whether the offscreen `getUserMedia` accepts that ID is **Manual**.

@@ -14,6 +14,11 @@ export interface StartResult {
 
 export interface BackgroundApi {
   start: { req: { mode: Mode; micDeviceId: string; tabId?: number }; res: StartResult };
+  /** From the picker window, with the stream ID the user chose. */
+  'start-screen': {
+    req: { streamId: string; canAudio: boolean; micDeviceId: string };
+    res: StartResult;
+  };
   stop: { req: Record<string, never>; res: { ok: boolean } };
   pause: { req: Record<string, never>; res: { ok: boolean } };
   resume: { req: Record<string, never>; res: { ok: boolean } };

@@ -26,6 +26,11 @@ export default defineBackground({
   main() {
     listenBackground({
       start: (m) => startRecording(m),
+      'start-screen': (m) =>
+        startRecording(
+          { mode: 'screen', micDeviceId: m.micDeviceId },
+          { streamId: m.streamId, canAudio: m.canAudio },
+        ),
       stop: () => stopRecording(),
       pause: () => pauseRecording(),
       resume: () => resumeRecording(),

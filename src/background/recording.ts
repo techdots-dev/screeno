@@ -9,19 +9,21 @@ import { closeOffscreenIfIdle, ensureOffscreen } from './offscreen';
 import { showIdle, showRecording } from './icon';
 import { recordingPageUrl, saveRecording } from './saving';
 
-function chooseScreen(): Promise<{ streamId: string; canAudio: boolean }> {
-  return new Promise((resolve) => {
-    chrome.desktopCapture.chooseDesktopMedia(['screen', 'audio'], (streamId, options) => {
-      resolve({ streamId, canAudio: Boolean(options?.canRequestAudioTrack) });
-    });
+/** Opens the extension window that runs the screen picker. */
+async function openScreenPicker(micDeviceId: string) {
+  await chrome.windows.create({
+    url: chrome.runtime.getURL(`picker.html?mic=${encodeURIComponent(micDeviceId)}`),
+    type: 'popup',
+    width: 360,
+    height: 140,
+    focused: true,
   });
 }
 
-export async function startRecording(req: {
-  mode: Mode;
-  micDeviceId: string;
-  tabId?: number;
-}): Promise<StartResult> {
+export async function startRecording(
+  req: { mode: Mode; micDeviceId: string; tabId?: number },
+  prepared?: { streamId: string; canAudio: boolean },
+): Promise<StartResult> {
   if (await getSession()) return { ok: false, error: 'A recording is already running.' };
 
   let streamId: string;
@@ -50,10 +52,13 @@ export async function startRecording(req: {
       };
     }
   } else {
-    const pick = await chooseScreen();
-    if (!pick.streamId) return { ok: false, cancelled: true };
-    streamId = pick.streamId;
-    withAudio = pick.canAudio;
+    if (!prepared) {
+      // The picker needs a visible extension page. It calls back with start-screen.
+      await openScreenPicker(req.micDeviceId);
+      return { ok: true };
+    }
+    streamId = prepared.streamId;
+    withAudio = prepared.canAudio;
   }
 
   const id = crypto.randomUUID();
