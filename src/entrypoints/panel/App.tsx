@@ -113,7 +113,16 @@ function closePanel() {
 function CloseButton() {
   if (!EMBEDDED) return null;
   return (
-    <Button variant="ghost" size="icon" aria-label="Close" onClick={closePanel}>
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="Close"
+      onClick={() => {
+        // Closing without recording takes the round camera away too. Starting keeps it.
+        void sendToBackground('camera-bubble', { show: false }).catch(() => {});
+        closePanel();
+      }}
+    >
       <X />
     </Button>
   );

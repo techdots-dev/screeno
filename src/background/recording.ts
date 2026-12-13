@@ -3,6 +3,7 @@ import { isCapturableUrl } from '@/lib/capturable';
 import { recordingFileName } from '@/lib/format';
 import { getFileByName } from '@/lib/opfs';
 import { addRecording, updateRecording } from '@/lib/recordings';
+import { setCameraBubble } from './camera-bubble';
 import { getLocal, getSession, setSession } from '@/lib/storage';
 import { privateFileName, type Mode, type Session } from '@/lib/types';
 import { closeOffscreenIfIdle, ensureOffscreen } from './offscreen';
@@ -145,6 +146,8 @@ export async function stopRecording(): Promise<{ ok: boolean }> {
 
   await updateRecording(s.id, { status: 'saving', bytes, durationMs });
   await setSession(null);
+  // The round camera was for this recording. It comes back when the panel is opened again.
+  await setCameraBubble(false).catch(() => {});
   await showIdle();
   await chrome.tabs.create({ url: recordingPageUrl(s.id) });
   await saveRecording(s.id);
