@@ -36,6 +36,7 @@ import { sendToBackground, type StartResult } from '@/lib/messages';
 import { needsAttention } from '@/lib/recordings';
 import { previewFile } from '@/lib/preview';
 import { useHistory, useRecordings, useSession, useSetting } from '@/lib/storage';
+import type { Theme } from '@/lib/theme';
 import type { Mode } from '@/lib/types';
 
 const NONE = 'none';
@@ -222,6 +223,7 @@ export function App() {
   const { devices: cams, labelled: camLabelled, refresh: refreshCams } = useDevices('videoinput');
   const [camId, setCamId] = useSetting('cameraDeviceId');
   const [quality, setQuality] = useSetting('quality');
+  const [theme, setTheme] = useSetting('theme');
   const [camError, setCamError] = useState<string | null>(null);
   // The permissions window selects a microphone once allowed. Reload the labelled list then.
   useEffect(() => {
@@ -536,6 +538,21 @@ export function App() {
               About {gbPerHour(quality)} GB per hour at 30 fps. Higher quality makes bigger files
               and needs more CPU. Sources smaller than the chosen size are not sharpened.
             </p>
+          </div>
+          <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
+            <Label htmlFor="theme" className="text-sm font-medium">
+              Appearance
+            </Label>
+            <Select value={theme} onValueChange={(v) => void setTheme(v as Theme)}>
+              <SelectTrigger id="theme" aria-label="Appearance" className="h-11 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="system">System</SelectItem>
+                <SelectItem value="light">Light</SelectItem>
+                <SelectItem value="dark">Dark</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
       ) : view === 'videos' ? (

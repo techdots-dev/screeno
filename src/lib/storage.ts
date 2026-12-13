@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_QUALITY, type Quality } from './format';
+import type { Theme } from './theme';
 import type { HistoryEntry, Mode, RecordingMeta, Session } from './types';
 
 /** Typed wrapper over chrome.storage. No state library. */
@@ -10,6 +11,7 @@ export interface LocalSchema {
   /** '' means no camera. */
   cameraDeviceId: string;
   quality: Quality;
+  theme: Theme;
   recordings: RecordingMeta[];
   history: HistoryEntry[];
 }
@@ -22,6 +24,7 @@ export const DEFAULTS: LocalSchema = {
   micDeviceId: '',
   cameraDeviceId: '',
   quality: DEFAULT_QUALITY,
+  theme: 'system',
   recordings: [],
   history: [],
 };
@@ -70,9 +73,9 @@ function useStored<T>(area: 'local' | 'session', key: string, initial: T, read: 
 }
 
 /** Reads a remembered setting and keeps it in sync across contexts. */
-export function useSetting<K extends 'mode' | 'micDeviceId' | 'cameraDeviceId' | 'quality'>(
-  key: K,
-) {
+export function useSetting<
+  K extends 'mode' | 'micDeviceId' | 'cameraDeviceId' | 'quality' | 'theme',
+>(key: K) {
   const [value, ready] = useStored<LocalSchema[K]>('local', key, DEFAULTS[key], () =>
     getLocal(key),
   );
