@@ -72,6 +72,7 @@ export async function startRecording(req: {
     withAudio,
     micDeviceId: req.micDeviceId,
     cameraDeviceId: req.cameraDeviceId,
+    quality: await getLocal('quality'),
   });
   if (!info.ok || !info.ext) {
     await setSession(null);

@@ -70,7 +70,7 @@ test('popup keyboard: tab order reaches every control and focus is visible', asy
 }) => {
   const popup = await openExtPage(context, extensionId, 'panel.html');
   const seen: string[] = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 14; i++) {
     await popup.keyboard.press('Tab');
     seen.push(
       await popup.evaluate(

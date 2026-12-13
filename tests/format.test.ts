@@ -3,6 +3,8 @@ import {
   badgeText,
   bubbleRect,
   coverCrop,
+  gbPerHour,
+  QUALITIES,
   fitRect,
   formatBytes,
   formatElapsed,
@@ -79,5 +81,16 @@ describe('camera bubble', () => {
   it('crops a centred square', () => {
     expect(coverCrop(1920, 1080)).toEqual({ sx: 420, sy: 0, s: 1080 });
     expect(coverCrop(720, 1280)).toEqual({ sx: 0, sy: 280, s: 720 });
+  });
+});
+
+describe('quality', () => {
+  it('has 16:9 sizes and growing bitrates', () => {
+    for (const q of Object.values(QUALITIES)) expect(q.width * 9).toBe(q.height * 16);
+    expect(QUALITIES['4k'].videoBps).toBeGreaterThan(QUALITIES['1080p'].videoBps);
+  });
+  it('estimates about 3.7 GB per hour at 1080p', () => expect(gbPerHour('1080p')).toBe('3.7'));
+  it('scales the bubble with the output', () => {
+    expect(bubbleRect(3840, 2160).d).toBe(bubbleRect(1920, 1080).d * 2);
   });
 });

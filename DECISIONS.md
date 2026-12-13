@@ -30,3 +30,7 @@
 ## Camera, bubble and draggable panel (post-spec)
 
 The spec lists a webcam bubble as a non-goal. The user later asked for Loom-style recording, so Screeno now has a Camera mode (camera plus optional mic) and an optional round camera bubble drawn into Screen and Tab recordings by the same WebCodecs canvas that fits video to 1080p. Camera failures never block recording; a notice offers "Allow camera". The in-page panel can be dragged by its grip; the position is kept in `chrome.storage.local` (`panelPos`) and clamped to the viewport. The panel's "Your videos" tab lists every saved recording, scrollable.
+
+## Video quality setting
+
+The fixed 1080p output is now the default of a Settings tab in the panel: 720p, 1080p, 1440p or 4K, all at 30 fps, with video bitrate 4, 8, 16 or 32 Mbps. The choice is stored as `quality` and applies to every mode, and the camera bubble scales with it. 4K and 1440p use a higher H.264 level in the MP4 codec string, falling back to the 1080p string. A source smaller than the chosen size is scaled up and not sharper.

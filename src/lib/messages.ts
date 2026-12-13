@@ -1,3 +1,4 @@
+import type { Quality } from './format';
 import type { Mode } from './types';
 
 /**
@@ -66,6 +67,7 @@ export interface RecorderApi {
       withAudio: boolean;
       micDeviceId: string;
       cameraDeviceId: string;
+      quality: Quality;
     };
     res: RecorderStartInfo;
   };

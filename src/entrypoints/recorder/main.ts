@@ -3,7 +3,7 @@ import { listenRecorder, sendToBackground } from '@/lib/messages';
 import { RecorderCore } from '@/lib/recorder-core';
 import { openCamera, openCapture, openDisplay, openMicrophone } from '@/lib/capture';
 import { describeCaptureError } from '@/lib/capturable';
-import { pickMimeType } from '@/lib/format';
+import { DEFAULT_QUALITY, QUALITIES, pickMimeType } from '@/lib/format';
 import { getFileByName } from '@/lib/opfs';
 
 let core: RecorderCore | null = null;
@@ -27,14 +27,15 @@ function startTicking() {
 
 listenRecorder({
   'rec-start': async (m) => {
-    const { mimeType, ext } = pickMimeType((t) => MediaRecorder.isTypeSupported(t));
+    const spec = QUALITIES[m.quality] ?? QUALITIES[DEFAULT_QUALITY];
+    const { mimeType, ext } = pickMimeType((t) => MediaRecorder.isTypeSupported(t), spec.level);
     let capture: MediaStream;
     try {
       capture =
         m.mode === 'tab'
-          ? await openCapture('tab', m.streamId, m.withAudio)
+          ? await openCapture('tab', m.streamId, m.withAudio, spec)
           : m.mode === 'camera'
-            ? await openCamera(m.cameraDeviceId)
+            ? await openCamera(m.cameraDeviceId, spec)
             : await openDisplay();
     } catch (e) {
       const err = e as DOMException;
@@ -65,7 +66,7 @@ listenRecorder({
     let camFailed: string | undefined;
     if (m.mode !== 'camera' && m.cameraDeviceId) {
       try {
-        bubble = await openCamera(m.cameraDeviceId);
+        bubble = await openCamera(m.cameraDeviceId, spec);
       } catch (e) {
         const err = e as DOMException;
         camFailed = err.name === 'NotAllowedError' ? 'blocked' : err.name;
@@ -77,6 +78,7 @@ listenRecorder({
       fileName: `${m.id}.${ext}`,
       mimeType,
       monitorAudio: m.mode === 'tab',
+      quality: m.quality,
       micStream: mic,
       cameraBubble: bubble,
       onSourceEnded: () => end('source-ended'),

@@ -1,4 +1,4 @@
-import { OUT_FPS, OUT_HEIGHT, OUT_WIDTH } from './format';
+import { OUT_FPS, type QualitySpec } from './format';
 
 export type CaptureSource = 'tab' | 'desktop';
 
@@ -7,6 +7,7 @@ export async function openCapture(
   source: CaptureSource,
   streamId: string,
   withAudio: boolean,
+  size: Pick<QualitySpec, 'width' | 'height'>,
 ): Promise<MediaStream> {
   const mandatory = { chromeMediaSource: source, chromeMediaSourceId: streamId };
   const constraints = {
@@ -14,8 +15,8 @@ export async function openCapture(
     video: {
       mandatory: {
         ...mandatory,
-        maxWidth: OUT_WIDTH,
-        maxHeight: OUT_HEIGHT,
+        maxWidth: size.width,
+        maxHeight: size.height,
         maxFrameRate: OUT_FPS,
       },
     },
@@ -52,10 +53,13 @@ export async function openDisplay(): Promise<MediaStream> {
 }
 
 /** The camera. A saved device that is gone falls back to the default camera. */
-export async function openCamera(deviceId: string): Promise<MediaStream> {
+export async function openCamera(
+  deviceId: string,
+  out: Pick<QualitySpec, 'width' | 'height'>,
+): Promise<MediaStream> {
   const size = {
-    width: { ideal: OUT_WIDTH },
-    height: { ideal: OUT_HEIGHT },
+    width: { ideal: out.width },
+    height: { ideal: out.height },
     frameRate: { ideal: OUT_FPS },
   };
   try {

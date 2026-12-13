@@ -1,5 +1,5 @@
 import { DiskWriter } from './disk-writer';
-import { AUDIO_BPS, VIDEO_BPS } from './format';
+import { AUDIO_BPS, DEFAULT_QUALITY, QUALITIES, type Quality } from './format';
 import { fitVideoTrack, supportsFitVideo } from './fit-video';
 
 export interface RecorderCoreOptions {
@@ -8,6 +8,7 @@ export interface RecorderCoreOptions {
   mimeType: string;
   /** Route captured audio to the speakers (Tab mode), because capture mutes the tab. */
   monitorAudio: boolean;
+  quality?: Quality;
   micStream?: MediaStream | null;
   /** Camera shown as a bubble on top of a screen or tab recording. */
   cameraBubble?: MediaStream | null;
@@ -18,7 +19,7 @@ export interface RecorderCoreOptions {
 }
 
 /**
- * Plain TypeScript, no UI. Takes a captured stream, fits video to 1080p, mixes audio into one track,
+ * Plain TypeScript, no UI. Takes a captured stream, fits video to the chosen size, mixes audio into one track,
  * and records with MediaRecorder, appending each 1 s chunk to disk through the writer worker.
  */
 export class RecorderCore {
@@ -59,7 +60,11 @@ export class RecorderCore {
     if (!srcVideo) throw new Error('No video track in the captured stream');
     let video = srcVideo;
     if (supportsFitVideo()) {
-      const fit = fitVideoTrack(srcVideo, this.o.cameraBubble?.getVideoTracks()[0]);
+      const fit = fitVideoTrack(
+        srcVideo,
+        this.o.cameraBubble?.getVideoTracks()[0],
+        QUALITIES[this.o.quality ?? DEFAULT_QUALITY],
+      );
       video = fit.track;
       this.stopFit = fit.stop;
     }
@@ -86,7 +91,7 @@ export class RecorderCore {
 
     this.recorder = new MediaRecorder(out, {
       mimeType: this.o.mimeType,
-      videoBitsPerSecond: VIDEO_BPS,
+      videoBitsPerSecond: QUALITIES[this.o.quality ?? DEFAULT_QUALITY].videoBps,
       audioBitsPerSecond: AUDIO_BPS,
     });
     this.recorder.ondataavailable = (e) => {

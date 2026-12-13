@@ -13,6 +13,7 @@ import {
   Monitor,
   Pause,
   Play,
+  Settings,
   Square,
   TriangleAlert,
   Video,
@@ -32,7 +33,7 @@ import {
 } from '@/components/ui/select';
 import { LiveRegion } from '@/components/live-region';
 import { isCapturableUrl } from '@/lib/capturable';
-import { GB_PER_HOUR_ESTIMATE, formatBytes, formatElapsed } from '@/lib/format';
+import { QUALITIES, gbPerHour, formatBytes, formatElapsed, type Quality } from '@/lib/format';
 import { sendToBackground, type StartResult } from '@/lib/messages';
 import { needsAttention } from '@/lib/recordings';
 import { previewFile } from '@/lib/preview';
@@ -246,6 +247,7 @@ export function App() {
   const { devices: mics, labelled, refresh } = useDevices('audioinput');
   const { devices: cams, labelled: camLabelled, refresh: refreshCams } = useDevices('videoinput');
   const [camId, setCamId] = useSetting('cameraDeviceId');
+  const [quality, setQuality] = useSetting('quality');
   const [camError, setCamError] = useState<string | null>(null);
   // The permissions window selects a microphone once allowed. Reload the labelled list then.
   useEffect(() => {
@@ -255,7 +257,7 @@ export function App() {
   const [failure, setFailure] = useState<StartResult | null>(null);
   const [announce, setAnnounce] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
-  const [view, setView] = useState<'record' | 'videos'>('record');
+  const [view, setView] = useState<'record' | 'videos' | 'settings'>('record');
 
   // Announce only start, pause, resume and stop.
   const status = session?.status;
@@ -513,6 +515,7 @@ export function App() {
             [
               ['record', 'Record', Video],
               ['videos', 'Your videos', LayoutGrid],
+              ['settings', 'Settings', Settings],
             ] as const
           ).map(([value, label, Icon]) => (
             <button
@@ -521,14 +524,14 @@ export function App() {
               role="tab"
               aria-selected={view === value}
               onClick={() => setView(value)}
-              className={`focus-visible:ring-ring/50 flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium outline-none focus-visible:ring-[3px] ${
+              className={`focus-visible:ring-ring/50 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium outline-none focus-visible:ring-[3px] ${
                 view === value
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-foreground/70 hover:text-foreground'
               }`}
             >
               <Icon className="size-4" />
-              {label}
+              <span className={value === 'settings' ? 'sr-only' : undefined}>{label}</span>
             </button>
           ))}
         </div>
@@ -540,7 +543,31 @@ export function App() {
         </div>
       </header>
 
-      {view === 'videos' ? (
+      {view === 'settings' ? (
+        <div className="bg-muted/40 flex flex-col gap-3 p-4 pb-5">
+          <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
+            <Label htmlFor="quality" className="text-sm font-medium">
+              Video quality
+            </Label>
+            <Select value={quality} onValueChange={(v) => void setQuality(v as Quality)}>
+              <SelectTrigger id="quality" aria-label="Video quality" className="h-11 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(QUALITIES) as Quality[]).map((q) => (
+                  <SelectItem key={q} value={q}>
+                    {QUALITIES[q].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-muted-foreground text-xs">
+              About {gbPerHour(quality)} GB per hour at 30 fps. Higher quality makes bigger files
+              and needs more CPU. Sources smaller than the chosen size are not sharpened.
+            </p>
+          </div>
+        </div>
+      ) : view === 'videos' ? (
         <VideosView onOpenAll={openRecordingPage} />
       ) : (
         <>
@@ -706,7 +733,7 @@ export function App() {
             {heldAlert}
 
             <p className="text-muted-foreground text-center text-xs">
-              1080p - about {GB_PER_HOUR_ESTIMATE} GB per hour
+              {QUALITIES[quality].label} - about {gbPerHour(quality)} GB per hour
             </p>
           </div>
 
