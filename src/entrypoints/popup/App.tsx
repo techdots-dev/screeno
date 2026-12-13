@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Circle, Mic, Pause, Play, Square, TriangleAlert, Info } from 'lucide-react';
+import {
+  AppWindow,
+  Circle,
+  Info,
+  Mic,
+  MicOff,
+  Monitor,
+  Pause,
+  Play,
+  Square,
+  TriangleAlert,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -76,6 +87,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<StartResult | null>(null);
   const [announce, setAnnounce] = useState('');
+  const [micError, setMicError] = useState<string | null>(null);
 
   // Announce only start, pause, resume and stop.
   const status = session?.status;
@@ -91,18 +103,63 @@ export function App() {
   const micIsKnown = micId === '' || mics.some((m) => m.id === micId);
 
   /**
-   * The browser cannot show a permission prompt from the toolbar popup (it closes as the prompt
-   * opens), so a small extension window asks and closes itself.
+   * Shows the browser's microphone prompt on the page you are on, through a tiny frame injected
+   * with activeTab (the same idea as Screenity). The popup itself cannot show the prompt.
+   * Browser pages cannot be injected into, so those fall back to a small window.
    */
-  function allowMicrophone() {
-    void chrome.windows.create({
-      url: chrome.runtime.getURL('permissions.html'),
-      type: 'popup',
-      width: 440,
-      height: 360,
-      focused: true,
-    });
+  async function allowMicrophone() {
+    setMicError(null);
+    try {
+      if (!tab?.id || !isCapturableUrl(tab.url)) throw new Error('no page');
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        args: [chrome.runtime.getURL('mic-permission.html')],
+        func: (src: string) => {
+          document.getElementById('screeno-mic-frame')?.remove();
+          const f = document.createElement('iframe');
+          f.id = 'screeno-mic-frame';
+          f.src = src;
+          f.allow = 'microphone';
+          f.style.cssText =
+            'position:fixed;top:0;left:0;width:1px;height:1px;border:0;opacity:0.01;pointer-events:none;z-index:2147483647';
+          const done = (e: MessageEvent) => {
+            if (e.source !== f.contentWindow) return;
+            window.removeEventListener('message', done);
+            f.remove();
+          };
+          window.addEventListener('message', done);
+          setTimeout(() => f.remove(), 120_000);
+          document.documentElement.appendChild(f);
+        },
+      });
+    } catch {
+      // A browser page, or injection was refused: use a small window instead.
+      void chrome.windows.create({
+        url: chrome.runtime.getURL('permissions.html'),
+        type: 'popup',
+        width: 440,
+        height: 360,
+        focused: true,
+      });
+    }
   }
+
+  // The injected frame reports back through session storage. Show a refusal here if still open.
+  useEffect(() => {
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      const r = changes.micPermission?.newValue as { ok: boolean; error: string } | undefined;
+      if (area !== 'session' || !r) return;
+      if (r.ok) setMicError(null);
+      else
+        setMicError(
+          r.error === 'NotFoundError'
+            ? 'No microphone was found.'
+            : 'The browser blocked the microphone. Allow it in the address bar or in Site settings, then try again.',
+        );
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+    return () => chrome.storage.onChanged.removeListener(onChanged);
+  }, []);
 
   async function start() {
     setBusy(true);
@@ -222,40 +279,47 @@ export function App() {
         <ToggleGroup
           type="single"
           variant="outline"
-          className="w-full"
+          spacing={2}
+          className="grid w-full grid-cols-2"
           value={mode}
           onValueChange={(v) => v && setMode(v as Mode)}
           aria-label="Record"
         >
-          <ToggleGroupItem value="tab" className="flex-1">
+          <ToggleGroupItem value="tab" className="h-auto w-full flex-col gap-1 py-3">
+            <AppWindow className="size-5" />
             Tab
           </ToggleGroupItem>
-          <ToggleGroupItem value="screen" className="flex-1">
+          <ToggleGroupItem value="screen" className="h-auto w-full flex-col gap-1 py-3">
+            <Monitor className="size-5" />
             Screen
           </ToggleGroupItem>
         </ToggleGroup>
-        <p className="text-muted-foreground truncate text-sm">
+        <p className="text-muted-foreground truncate text-center text-xs">
           {mode === 'tab' ? tab?.title || 'This tab' : 'Choose screen'}
         </p>
       </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="mic" className="gap-2">
-          <Mic />
+      <div className="flex items-center gap-3 rounded-lg border p-3">
+        {micIsKnown && micId ? (
+          <Mic aria-hidden className="text-muted-foreground size-4 shrink-0" />
+        ) : (
+          <MicOff aria-hidden className="text-muted-foreground size-4 shrink-0" />
+        )}
+        <Label htmlFor="mic" className="sr-only">
           Microphone
         </Label>
         <Select
           value={micIsKnown && micId ? micId : NONE}
           onValueChange={(v) => {
-            if (v === ALLOW) allowMicrophone();
+            if (v === ALLOW) void allowMicrophone();
             else setMicId(v === NONE ? '' : v);
           }}
         >
-          <SelectTrigger id="mic" className="w-44">
+          <SelectTrigger id="mic" className="w-full min-w-0" aria-label="Microphone">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NONE}>None</SelectItem>
+            <SelectItem value={NONE}>No microphone</SelectItem>
             {mics.map((m) => (
               <SelectItem key={m.id} value={m.id}>
                 {m.label}
@@ -265,6 +329,16 @@ export function App() {
           </SelectContent>
         </Select>
       </div>
+
+      {micError && (
+        <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertTitle>Microphone not allowed</AlertTitle>
+          <AlertDescription className="text-destructive">
+            <p>{micError}</p>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {cannotCapture && (
         <Alert>
@@ -298,7 +372,12 @@ export function App() {
         <div className="flex items-center gap-3">
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button className="flex-1" disabled={starting || cannotCapture} onClick={start}>
+              <Button
+                size="lg"
+                className="flex-1"
+                disabled={starting || cannotCapture}
+                onClick={start}
+              >
                 {starting && mode === 'screen' ? 'Choose a screen' : 'Start recording'}
               </Button>
             </TooltipTrigger>

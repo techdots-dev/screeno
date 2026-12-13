@@ -29,7 +29,10 @@ export default defineConfig({
       'storage',
       'unlimitedStorage',
       'downloads',
+      // Only to show the microphone prompt on the current page (activeTab, no site access).
+      'scripting',
     ],
+    web_accessible_resources: [{ resources: ['mic-permission.html'], matches: ['<all_urls>'] }],
     commands: {
       'toggle-recording': {
         suggested_key: { default: 'Alt+Shift+R' },

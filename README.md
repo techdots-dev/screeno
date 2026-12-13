@@ -52,7 +52,7 @@ Tick every box in both browsers.
 **Setup**
 
 - [ ] Load unpacked as above. The toolbar icon is the default grey ring. The popup opens in light and dark.
-- [ ] `chrome://extensions` shows exactly these permissions: tabCapture, desktopCapture, offscreen, activeTab, storage, unlimitedStorage, downloads. No site access.
+- [ ] `chrome://extensions` shows exactly these permissions: tabCapture, desktopCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. No site access.
 
 **Tab mode**
 
@@ -83,7 +83,7 @@ Tick every box in both browsers.
 
 **Microphone**
 
-- [ ] Open the Microphone list: None plus your microphones. With no permission yet, "Allow microphone access" opens the permissions page. Allow: the tab closes itself. Block: the alert explains how to re-enable.
+- [ ] Open the microphone list: No microphone plus your microphones. With no permission yet, "Allow microphone access" shows the browser's prompt on the page you are on, with no new tab. On a browser page (chrome://) a small window opens instead. Allow: the first microphone is selected. Block: the popup explains how to re-enable.
 - [ ] Choose a microphone, record a spoken sentence with tab audio playing: both are in the file. With None, the voice is absent.
 - [ ] Quit and reopen the browser: the mode and microphone choice are remembered.
 
