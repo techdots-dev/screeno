@@ -1,5 +1,12 @@
 import { DiskWriter } from './disk-writer';
-import { AUDIO_BPS, DEFAULT_QUALITY, QUALITIES, type Quality } from './format';
+import {
+  AUDIO_BPS,
+  DEFAULT_BUBBLE_POS,
+  DEFAULT_QUALITY,
+  QUALITIES,
+  type BubblePos,
+  type Quality,
+} from './format';
 import { fitVideoTrack, supportsFitVideo } from './fit-video';
 
 export interface RecorderCoreOptions {
@@ -9,6 +16,8 @@ export interface RecorderCoreOptions {
   /** Route captured audio to the speakers (Tab mode), because capture mutes the tab. */
   monitorAudio: boolean;
   quality?: Quality;
+  /** Where the camera bubble sits. Updated live while recording. */
+  bubblePos?: { current: BubblePos };
   micStream?: MediaStream | null;
   /** Camera shown as a bubble on top of a screen or tab recording. */
   cameraBubble?: MediaStream | null;
@@ -64,6 +73,7 @@ export class RecorderCore {
         srcVideo,
         this.o.cameraBubble?.getVideoTracks()[0],
         QUALITIES[this.o.quality ?? DEFAULT_QUALITY],
+        this.o.bubblePos ?? { current: DEFAULT_BUBBLE_POS },
       );
       video = fit.track;
       this.stopFit = fit.stop;

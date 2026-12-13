@@ -1,4 +1,4 @@
-import { OUT_FPS, bubbleRect, coverCrop, fitRect } from './format';
+import { OUT_FPS, type BubblePos, bubbleRect, coverCrop, fitRect } from './format';
 
 /**
  * Re-renders a captured video track as a fixed size track (the chosen quality, 1080p by default): scale to fit, black bars, never
@@ -17,6 +17,7 @@ export function fitVideoTrack(
   source: MediaStreamTrack,
   camera: MediaStreamTrack | null | undefined,
   size: { width: number; height: number },
+  bubblePos: { current: BubblePos },
 ): {
   track: MediaStreamTrack;
   stop: () => void;
@@ -54,7 +55,7 @@ export function fitVideoTrack(
         ctx.fillRect(0, 0, OUT_WIDTH, OUT_HEIGHT);
         ctx.drawImage(frame, r.x, r.y, r.w, r.h);
         if (camFrame) {
-          const b = bubbleRect(OUT_WIDTH, OUT_HEIGHT);
+          const b = bubbleRect(OUT_WIDTH, OUT_HEIGHT, bubblePos.current);
           const c = coverCrop(camFrame.displayWidth, camFrame.displayHeight);
           ctx.save();
           ctx.beginPath();

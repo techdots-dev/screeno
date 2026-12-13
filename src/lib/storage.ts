@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_QUALITY, type Quality } from './format';
+import { DEFAULT_BUBBLE_POS, DEFAULT_QUALITY, type BubblePos, type Quality } from './format';
 import type { HistoryEntry, Mode, RecordingMeta, Session } from './types';
 
 /** Typed wrapper over chrome.storage. No state library. */
@@ -10,6 +10,7 @@ export interface LocalSchema {
   /** '' means no camera. */
   cameraDeviceId: string;
   quality: Quality;
+  bubblePos: BubblePos;
   recordings: RecordingMeta[];
   history: HistoryEntry[];
 }
@@ -22,6 +23,7 @@ export const DEFAULTS: LocalSchema = {
   micDeviceId: '',
   cameraDeviceId: '',
   quality: DEFAULT_QUALITY,
+  bubblePos: DEFAULT_BUBBLE_POS,
   recordings: [],
   history: [],
 };
@@ -70,9 +72,9 @@ function useStored<T>(area: 'local' | 'session', key: string, initial: T, read: 
 }
 
 /** Reads a remembered setting and keeps it in sync across contexts. */
-export function useSetting<K extends 'mode' | 'micDeviceId' | 'cameraDeviceId' | 'quality'>(
-  key: K,
-) {
+export function useSetting<
+  K extends 'mode' | 'micDeviceId' | 'cameraDeviceId' | 'quality' | 'bubblePos',
+>(key: K) {
   const [value, ready] = useStored<LocalSchema[K]>('local', key, DEFAULTS[key], () =>
     getLocal(key),
   );

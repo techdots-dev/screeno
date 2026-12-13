@@ -34,3 +34,7 @@ The spec lists a webcam bubble as a non-goal. The user later asked for Loom-styl
 ## Video quality setting
 
 The fixed 1080p output is now the default of a Settings tab in the panel: 720p, 1080p, 1440p or 4K, all at 30 fps, with video bitrate 4, 8, 16 or 32 Mbps. The choice is stored as `quality` and applies to every mode, and the camera bubble scales with it. 4K and 1440p use a higher H.264 level in the MP4 codec string, falling back to the 1080p string. A source smaller than the chosen size is scaled up and not sharper.
+
+## Camera circle placement
+
+The circle is placed in a miniature of the frame in the panel (Record view and the recording popup), not as a live bubble in the page. An in-page bubble would be captured in Tab and Screen recordings on top of the composited one, and would be missing when another window is shared. The position is stored as `bubblePos` (fractions of the frame) and the recorder follows changes live, so it can be moved during recording from the toolbar popup.

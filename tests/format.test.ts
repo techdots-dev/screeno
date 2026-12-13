@@ -94,3 +94,17 @@ describe('quality', () => {
     expect(bubbleRect(3840, 2160).d).toBe(bubbleRect(1920, 1080).d * 2);
   });
 });
+
+describe('bubble position', () => {
+  it('centres on the chosen point', () => {
+    const r = bubbleRect(1920, 1080, { x: 0.5, y: 0.5 });
+    expect(r.x + r.d / 2).toBe(960);
+    expect(r.y + r.d / 2).toBe(540);
+  });
+  it('keeps the whole circle inside the frame', () => {
+    const r = bubbleRect(1920, 1080, { x: 1, y: 1 });
+    expect(r.x + r.d).toBe(1920);
+    expect(r.y + r.d).toBe(1080);
+    expect(bubbleRect(1920, 1080, { x: 0, y: 0 })).toMatchObject({ x: 0, y: 0 });
+  });
+});

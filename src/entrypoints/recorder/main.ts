@@ -3,7 +3,8 @@ import { listenRecorder, sendToBackground } from '@/lib/messages';
 import { RecorderCore } from '@/lib/recorder-core';
 import { openCamera, openCapture, openDisplay, openMicrophone } from '@/lib/capture';
 import { describeCaptureError } from '@/lib/capturable';
-import { DEFAULT_QUALITY, QUALITIES, pickMimeType } from '@/lib/format';
+import { getLocal } from '@/lib/storage';
+import { DEFAULT_BUBBLE_POS, DEFAULT_QUALITY, QUALITIES, pickMimeType } from '@/lib/format';
 import { getFileByName } from '@/lib/opfs';
 
 let core: RecorderCore | null = null;
@@ -72,6 +73,12 @@ listenRecorder({
         camFailed = err.name === 'NotAllowedError' ? 'blocked' : err.name;
       }
     }
+    // The bubble position is set in the panel and follows changes while recording.
+    const bubblePos = { current: await getLocal('bubblePos') };
+    chrome.storage.onChanged.addListener((c, area) => {
+      const n = c.bubblePos?.newValue as typeof DEFAULT_BUBBLE_POS | undefined;
+      if (area === 'local' && n) bubblePos.current = n;
+    });
     currentId = m.id;
     ended = false;
     core = new RecorderCore({
@@ -79,6 +86,7 @@ listenRecorder({
       mimeType,
       monitorAudio: m.mode === 'tab',
       quality: m.quality,
+      bubblePos,
       micStream: mic,
       cameraBubble: bubble,
       onSourceEnded: () => end('source-ended'),

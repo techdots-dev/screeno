@@ -66,9 +66,18 @@ function useDevices(kind: 'audioinput' | 'videoinput') {
   return { devices, labelled, refresh };
 }
 
-/** Small live preview of the chosen camera. */
-function CameraPreview({ deviceId }: { deviceId: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
+/**
+ * A miniature of the video frame with the camera circle in it. Drag the circle (or use the arrow
+ * keys) to choose where it sits in the recording, before or during recording. The position is
+ * stored and the recorder follows it live. It is not an in-page bubble, so it is never captured
+ * twice and it works when you share another window or the whole screen.
+ */
+function BubblePlacer({ deviceId }: { deviceId: string }) {
+  const [pos, setPos] = useSetting('bubblePos');
+  const box = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const D = 280 / 1920; // circle diameter as a share of the frame width
+
   useEffect(() => {
     let stream: MediaStream | null = null;
     let gone = false;
@@ -78,7 +87,7 @@ function CameraPreview({ deviceId }: { deviceId: string }) {
         if (gone) s.getTracks().forEach((t) => t.stop());
         else {
           stream = s;
-          if (ref.current) ref.current.srcObject = s;
+          if (video.current) video.current.srcObject = s;
         }
       })
       .catch(() => undefined);
@@ -87,15 +96,77 @@ function CameraPreview({ deviceId }: { deviceId: string }) {
       stream?.getTracks().forEach((t) => t.stop());
     };
   }, [deviceId]);
+
+  const put = (x: number, y: number) => {
+    const half = D / 2;
+    void setPos({
+      x: Math.min(1 - half, Math.max(half, x)),
+      y: Math.min(1 - half * (16 / 9), Math.max(half * (16 / 9), y)),
+    });
+  };
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const move = (m: PointerEvent) => {
+      const r = box.current?.getBoundingClientRect();
+      if (r) put((m.clientX - r.left) / r.width, (m.clientY - r.top) / r.height);
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = 0.03;
+    const d = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    put(pos.x + d[0]!, pos.y + d[1]!);
+  };
+
   return (
-    <video
-      ref={ref}
-      autoPlay
-      muted
-      playsInline
-      aria-label="Camera preview"
-      className="mx-auto aspect-square size-24 rounded-full border-4 border-white object-cover shadow-sm"
-    />
+    <div className="flex flex-col gap-1.5">
+      <div
+        ref={box}
+        className="bg-muted relative aspect-video w-full overflow-hidden rounded-xl border"
+      >
+        <button
+          type="button"
+          aria-label="Camera circle position. Drag, or use the arrow keys."
+          title="Drag to place the camera circle"
+          onPointerDown={onPointerDown}
+          onKeyDown={onKeyDown}
+          style={{
+            left: `${pos.x * 100}%`,
+            top: `${pos.y * 100}%`,
+            width: `${D * 100}%`,
+            aspectRatio: '1',
+          }}
+          className="focus-visible:ring-ring absolute -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none overflow-hidden rounded-full border-2 border-white bg-neutral-400 shadow-md outline-none focus-visible:ring-[3px] active:cursor-grabbing"
+        >
+          <video
+            ref={video}
+            autoPlay
+            muted
+            playsInline
+            aria-hidden
+            className="pointer-events-none size-full object-cover"
+          />
+        </button>
+      </div>
+      <p className="text-muted-foreground text-center text-xs">
+        Drag the circle to place it in the video
+      </p>
+    </div>
   );
 }
 
@@ -470,6 +541,9 @@ export function App() {
             </AlertDescription>
           </Alert>
         )}
+        {session.cameraOn && !session.camError && session.mode !== 'camera' && camId && (
+          <BubblePlacer deviceId={camId} />
+        )}
         {session.camError && (
           <Alert className="rounded-2xl">
             <CameraOff />
@@ -685,7 +759,7 @@ export function App() {
                 </SelectContent>
               </Select>
             </div>
-            {camOn && EMBEDDED && <CameraPreview deviceId={camId} />}
+            {camOn && mode !== 'camera' && <BubblePlacer deviceId={camId} />}
             {mode === 'camera' && !camOn && (
               <p className="text-muted-foreground text-center text-xs">
                 Choose a camera to record in Camera mode.
