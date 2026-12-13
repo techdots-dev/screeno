@@ -30,7 +30,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { LiveRegion } from '@/components/live-region';
 import { isCapturableUrl } from '@/lib/capturable';
 import { GB_PER_HOUR_ESTIMATE, formatBytes, formatElapsed } from '@/lib/format';
@@ -135,17 +134,6 @@ function DragHandle() {
       <GripVertical className="size-4" />
     </button>
   );
-}
-
-function useShortcut() {
-  const [key, setKey] = useState('Alt+Shift+R');
-  useEffect(() => {
-    chrome.commands.getAll().then((cmds) => {
-      const s = cmds.find((c) => c.name === 'toggle-recording')?.shortcut;
-      if (s) setKey(s);
-    });
-  }, []);
-  return key;
 }
 
 /** True when shown inside the page by the toolbar button, false in the fallback popup. */
@@ -259,7 +247,6 @@ export function App() {
   const { devices: cams, labelled: camLabelled, refresh: refreshCams } = useDevices('videoinput');
   const [camId, setCamId] = useSetting('cameraDeviceId');
   const [camError, setCamError] = useState<string | null>(null);
-  const shortcut = useShortcut();
   // The permissions window selects a microphone once allowed. Reload the labelled list then.
   useEffect(() => {
     void refresh();
@@ -404,7 +391,7 @@ export function App() {
   if (session && session.status !== 'starting') {
     const paused = session.status === 'paused';
     return (
-      <main className="bg-background flex w-full max-w-[340px] flex-col gap-3 p-4">
+      <main className="bg-background flex w-full max-w-[300px] flex-col gap-3 p-4">
         <LiveRegion message={announce} />
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-1">
@@ -516,7 +503,7 @@ export function App() {
     { value: 'camera', label: 'Camera', icon: Camera },
   ];
   return (
-    <main className="bg-background flex w-full max-w-[340px] flex-col">
+    <main className="bg-background flex w-full max-w-[300px] flex-col">
       <LiveRegion message={announce} />
 
       {/* Top: Record / Your videos pill switch */}
@@ -723,26 +710,16 @@ export function App() {
             </p>
           </div>
 
-          {/* Footer: full-width pill with the hotkey on the right */}
+          {/* Footer: start pill */}
           <div className="p-4 pt-0">
             <div className="bg-muted/40 -mx-4 h-0 border-t" aria-hidden />
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  className="relative mt-4 h-12 w-full justify-center rounded-full text-base"
-                  disabled={starting || cannotCapture}
-                  onClick={start}
-                >
-                  <span>
-                    {starting && mode === 'screen' ? 'Choose a screen' : 'Start recording'}
-                  </span>
-                  <span className="text-primary-foreground/70 absolute right-5 text-xs font-normal">
-                    {shortcut}
-                  </span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Hotkey {shortcut} starts and stops a tab recording</TooltipContent>
-            </Tooltip>
+            <Button
+              className="mt-4 h-11 w-full justify-center rounded-full text-base"
+              disabled={starting || cannotCapture}
+              onClick={start}
+            >
+              {starting && mode === 'screen' ? 'Choose a screen' : 'Start recording'}
+            </Button>
           </div>
         </>
       )}
