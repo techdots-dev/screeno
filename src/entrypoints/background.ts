@@ -1,5 +1,6 @@
 import { listenBackground } from '@/lib/messages';
 import { getSession } from '@/lib/storage';
+import { openPanel } from '@/background/panel';
 import {
   onTabRemoved,
   onTick,
@@ -12,6 +13,8 @@ import {
 } from '@/background/recording';
 import {
   cleanupSaved,
+  deleteAllFiles,
+  deleteAllHeld,
   deleteRecording,
   onDownloadChanged,
   reconcileOnBrowserStart,
@@ -39,6 +42,8 @@ export default defineBackground({
         await showInFolder(m.id);
         return { ok: true };
       },
+      'delete-all-files': async () => ({ ok: true, deleted: await deleteAllFiles() }),
+      'delete-all-held': async () => ({ ok: true, deleted: await deleteAllHeld() }),
       'remove-history': async (m) => {
         await removeFromHistory(m.id, m.deleteFile);
         return { ok: true };
@@ -58,6 +63,7 @@ export default defineBackground({
       },
     });
 
+    chrome.action.onClicked.addListener((tab) => void openPanel(tab));
     chrome.commands.onCommand.addListener((c) => {
       if (c === 'toggle-recording') void toggleFromHotkey();
     });

@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, FolderOpen, Trash2, TriangleAlert, X } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FolderOpen,
+  Trash2,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -34,6 +42,52 @@ import { useHistory, useRecordings } from '@/lib/storage';
 import { privateFileName, type HistoryEntry, type RecordingMeta } from '@/lib/types';
 
 const date = (t: number) => new Date(t).toLocaleString();
+const PAGE_SIZE = 8;
+
+/** Client side paging for the lists. Clamps the page when items are removed. */
+function usePaged<T>(items: T[]) {
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const current = Math.min(page, pages - 1);
+  return {
+    rows: items.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE),
+    page: current,
+    pages,
+    setPage,
+  };
+}
+
+function Pager({
+  page,
+  pages,
+  setPage,
+}: {
+  page: number;
+  pages: number;
+  setPage: (n: number) => void;
+}) {
+  if (pages <= 1) return null;
+  return (
+    <nav aria-label="Pages" className="flex items-center justify-between pt-2">
+      <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
+        <ChevronLeft />
+        Previous
+      </Button>
+      <span className="text-muted-foreground text-sm" aria-live="polite">
+        Page {page + 1} of {pages}
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={page >= pages - 1}
+        onClick={() => setPage(page + 1)}
+      >
+        Next
+        <ChevronRight />
+      </Button>
+    </nav>
+  );
+}
 
 function DeleteButton({ onConfirm, label = 'Delete' }: { onConfirm: () => void; label?: string }) {
   return (
@@ -54,6 +108,39 @@ function DeleteButton({ onConfirm, label = 'Delete' }: { onConfirm: () => void; 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm}>Delete</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function DeleteAllButton({
+  label,
+  title,
+  description,
+  onConfirm,
+}: {
+  label: string;
+  title: string;
+  description: string;
+  onConfirm: () => void;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <Trash2 />
+          {label}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>{label}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -212,57 +299,56 @@ function RecordingView({ meta, onDeleted }: { meta: RecordingMeta; onDeleted: ()
 }
 
 function HeldList({ items }: { items: RecordingMeta[] }) {
-  if (items.length === 0) {
-    return (
-      <p className="text-muted-foreground">
-        No recordings kept. Finished recordings go to your Downloads folder.
-      </p>
-    );
-  }
+  const { rows, page, pages, setPage } = usePaged(items);
+  if (items.length === 0) return null;
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Name</TableHead>
-          <TableHead>Date</TableHead>
-          <TableHead>Size</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead className="text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {items.map((r) => (
-          <TableRow key={r.id}>
-            <TableCell className="font-medium">{r.name}</TableCell>
-            <TableCell>{date(r.createdAt)}</TableCell>
-            <TableCell>{formatBytes(r.bytes)}</TableCell>
-            <TableCell>
-              <StatusBadge status={r.status} />
-            </TableCell>
-            <TableCell>
-              <div className="flex justify-end gap-2">
-                <Button variant="ghost" size="sm" asChild>
-                  <a href={`?id=${r.id}`}>Play</a>
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    sendToBackground('save-recording', { id: r.id }).then(
-                      (res) => !res.ok && toast.error(res.error ?? 'Could not save.'),
-                    )
-                  }
-                >
-                  {r.status === 'interrupted' ? 'Recover and save' : 'Save'}
-                </Button>
-                <DeleteButton
-                  onConfirm={() => sendToBackground('delete-recording', { id: r.id })}
-                />
-              </div>
-            </TableCell>
+    <div>
+      <Table className="table-fixed">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Recording</TableHead>
+            <TableHead className="w-36">Status</TableHead>
+            <TableHead className="w-48 text-right">Actions</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => (
+            <TableRow key={r.id}>
+              <TableCell className="whitespace-normal">
+                <p className="font-medium break-words">{r.name}</p>
+                <p className="text-muted-foreground text-xs">
+                  {date(r.createdAt)} - {formatBytes(r.bytes)}
+                </p>
+              </TableCell>
+              <TableCell>
+                <StatusBadge status={r.status} />
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="ghost" size="sm" asChild>
+                    <a href={`?id=${r.id}`}>Play</a>
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      sendToBackground('save-recording', { id: r.id }).then(
+                        (res) => !res.ok && toast.error(res.error ?? 'Could not save.'),
+                      )
+                    }
+                  >
+                    {r.status === 'interrupted' ? 'Recover and save' : 'Save'}
+                  </Button>
+                  <DeleteButton
+                    onConfirm={() => sendToBackground('delete-recording', { id: r.id })}
+                  />
+                </div>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <Pager page={page} pages={pages} setPage={setPage} />
+    </div>
   );
 }
 
@@ -288,7 +374,8 @@ function useExists(entries: HistoryEntry[]) {
 }
 
 function HistoryTable({ items }: { items: HistoryEntry[] }) {
-  const exists = useExists(items);
+  const { rows, page, pages, setPage } = usePaged(items);
+  const exists = useExists(rows);
   if (items.length === 0) {
     return (
       <p className="text-muted-foreground">
@@ -297,87 +384,95 @@ function HistoryTable({ items }: { items: HistoryEntry[] }) {
     );
   }
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Name</TableHead>
-          <TableHead>Date</TableHead>
-          <TableHead>Length</TableHead>
-          <TableHead>Size</TableHead>
-          <TableHead>File</TableHead>
-          <TableHead className="text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {items.map((h) => {
-          const there = exists[h.downloadId] ?? true;
-          return (
-            <TableRow key={h.id}>
-              <TableCell className="font-medium">{h.name}</TableCell>
-              <TableCell>{date(h.createdAt)}</TableCell>
-              <TableCell>{formatElapsed(h.durationMs)}</TableCell>
-              <TableCell>{formatBytes(h.bytes)}</TableCell>
-              <TableCell>
-                <Badge variant={there ? 'secondary' : 'outline'}>
-                  {there ? 'In Downloads' : 'Moved or deleted'}
-                </Badge>
-              </TableCell>
-              <TableCell>
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!there}
-                    onClick={() => sendToBackground('show-in-folder', { id: h.id })}
-                  >
-                    <FolderOpen />
-                    Show in folder
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      sendToBackground('remove-history', { id: h.id, deleteFile: false })
-                    }
-                  >
-                    <X />
-                    Remove from list
-                  </Button>
-                  {there && (
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="outline" size="sm">
-                          <Trash2 />
-                          Delete file
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Delete this file from Downloads?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            {h.name} is deleted from your Downloads folder. This cannot be undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() =>
-                              sendToBackground('remove-history', { id: h.id, deleteFile: true })
-                            }
+    <div>
+      <Table className="table-fixed">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Recording</TableHead>
+            <TableHead className="w-36">File</TableHead>
+            <TableHead className="w-28 text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((h) => {
+            const there = exists[h.downloadId] ?? true;
+            return (
+              <TableRow key={h.id}>
+                <TableCell className="whitespace-normal">
+                  <p className="font-medium break-words">{h.name}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {date(h.createdAt)} - {formatElapsed(h.durationMs)} - {formatBytes(h.bytes)}
+                  </p>
+                </TableCell>
+                <TableCell>
+                  <Badge variant={there ? 'secondary' : 'outline'}>
+                    {there ? 'In Downloads' : 'Moved or deleted'}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Show in folder"
+                      title="Show in folder"
+                      disabled={!there}
+                      onClick={() => sendToBackground('show-in-folder', { id: h.id })}
+                    >
+                      <FolderOpen />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Remove from list"
+                      title="Remove from list. The file stays in Downloads."
+                      onClick={() =>
+                        sendToBackground('remove-history', { id: h.id, deleteFile: false })
+                      }
+                    >
+                      <X />
+                    </Button>
+                    {there && (
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Delete file"
+                            title="Delete file from Downloads"
                           >
-                            Delete file
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  )}
-                </div>
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+                            <Trash2 />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete this file from Downloads?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              {h.name} is deleted from your Downloads folder. This cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() =>
+                                sendToBackground('remove-history', { id: h.id, deleteFile: true })
+                              }
+                            >
+                              Delete file
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    )}
+                  </div>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      <Pager page={page} pages={pages} setPage={setPage} />
+    </div>
   );
 }
 
@@ -388,7 +483,7 @@ export function App() {
   const meta = id ? recordings.find((r) => r.id === id) : undefined;
   const [deleted, setDeleted] = useState(false);
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
+    <main className="mx-auto flex max-w-3xl flex-col gap-6 px-6 pt-6 pb-16">
       <h1 className="text-lg font-semibold">{id ? 'Recording' : 'Recordings'}</h1>
       {deleted ? (
         <p className="text-muted-foreground">Recording deleted.</p>
@@ -404,12 +499,30 @@ export function App() {
         <>
           {recordings.some(needsAttention) && (
             <section className="flex flex-col gap-3">
-              <h2 className="text-base font-semibold">Needs attention</h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-semibold">Needs attention</h2>
+                <DeleteAllButton
+                  label="Delete all"
+                  title="Delete all kept recordings?"
+                  description="The copies kept by Screeno are removed. Files already saved to Downloads are not touched."
+                  onConfirm={() => sendToBackground('delete-all-held', {})}
+                />
+              </div>
               <HeldList items={recordings.filter(needsAttention)} />
             </section>
           )}
           <section className="flex flex-col gap-3">
-            <h2 className="text-base font-semibold">Recorded with Screeno</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold">Recorded with Screeno</h2>
+              {history.length > 0 && (
+                <DeleteAllButton
+                  label="Delete all files"
+                  title={`Delete ${history.length} ${history.length === 1 ? 'file' : 'files'} from Downloads?`}
+                  description="Every recording in this list is deleted from your Downloads folder and removed from the list. This cannot be undone."
+                  onConfirm={() => sendToBackground('delete-all-files', {})}
+                />
+              )}
+            </div>
             <HistoryTable items={history} />
           </section>
         </>

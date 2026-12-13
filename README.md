@@ -14,7 +14,7 @@ Local only: no account, no uploads, no analytics, no remote code, no network cal
 
 ```sh
 npm install
-npm run dev        # WXT dev build with reload
+npm run dev        # builds .output/chrome-mv3-dev and rebuilds on every save
 npm run build      # production build in .output/chrome-mv3
 npm run typecheck && npm run lint && npm run format:check
 npm test           # Vitest unit tests
@@ -24,6 +24,10 @@ npm run test:e2e   # Playwright, needs `npx playwright install chromium` and a p
 pnpm works too (`pnpm install`, same scripts). The repository was built with npm because pnpm was not installed.
 
 ## Load unpacked
+
+**Without reloading by hand:** run `npm run dev` and load `.output/chrome-mv3-dev` as the unpacked extension (once). The
+dev build reloads itself whenever you save a file. The production build in `.output/chrome-mv3` does not, so after
+`npm run build` click the reload icon on the extension card.
 
 **Chrome:** open `chrome://extensions`, turn on Developer mode, choose Load unpacked, select `.output/chrome-mv3`.
 Pin Screeno from the puzzle-piece menu so the toolbar icon is visible.
@@ -56,7 +60,7 @@ Tick every box in both browsers.
 
 **Tab mode**
 
-- [ ] Open any web page with a video playing. Popup, Tab, Start recording. The popup closes, the icon turns red, the badge counts 1, 2, 3.
+- [ ] Open any web page with a video playing. Click the Screeno icon: the panel opens inside the page. Tab, Start recording. The panel closes, the icon turns red, the badge counts 1, 2, 3.
 - [ ] The tab stays audible while recording.
 - [ ] Reopen the popup: red dot, elapsed time, size on disk growing, source Tab, microphone state.
 - [ ] Pause: icon stays red, badge shows an amber II, the counter is frozen, the popup says Paused. Resume continues.
@@ -67,7 +71,7 @@ Tick every box in both browsers.
 - [ ] Close the recording page. The kept copy is deleted (it is not in the recording page held list).
 - [ ] Press Alt+Shift+R on a fresh tab: recording starts. Press again: it stops and saves.
 - [ ] Start recording, then close the recorded tab. The file still saves to Downloads.
-- [ ] On `chrome://extensions` or the Chrome Web Store the popup shows "This page cannot be captured", Start is disabled, Switch to Screen works.
+- [ ] On `chrome://extensions` or the Chrome Web Store the toolbar popup opens instead of the in-page panel and shows "This page cannot be captured", Start is disabled, Switch to Screen works.
 
 **Source size**
 
@@ -83,7 +87,7 @@ Tick every box in both browsers.
 
 **Microphone**
 
-- [ ] Open the microphone list: No microphone plus your microphones. With no permission yet, "Allow microphone access" shows the browser's prompt on the page you are on, with no new tab. On a browser page (chrome://) a small window opens instead. Allow: the first microphone is selected. Block: the popup explains how to re-enable.
+- [ ] Open the microphone list: No microphone plus your microphones. With no permission yet, "Allow microphone access" shows the browser's prompt on the page you are on, with no new tab, and the panel stays open. On a browser page (chrome://) a small window opens instead. Allow: the first microphone is selected. Block: the popup explains how to re-enable.
 - [ ] Choose a microphone, record a spoken sentence with tab audio playing: both are in the file. With None, the voice is absent.
 - [ ] Quit and reopen the browser: the mode and microphone choice are remembered.
 

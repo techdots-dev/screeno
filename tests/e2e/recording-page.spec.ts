@@ -5,11 +5,11 @@ test('held list shows an interrupted recording with Recover and save', async ({
   context,
   extensionId,
 }) => {
-  const seed = await openExtPage(context, extensionId, 'popup.html');
+  const seed = await openExtPage(context, extensionId, 'panel.html');
   await seedRecording(seed, { id: 'aaaa', status: 'interrupted' });
   const page = await openExtPage(context, extensionId, 'recording.html');
   await expect(page.getByRole('heading', { name: 'Recordings' })).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Screeno 2026-12-13 10.00.00.mp4' })).toBeVisible();
+  await expect(page.getByText('Screeno 2026-12-13 10.00.00.mp4')).toBeVisible();
   await expect(page.getByText('Interrupted').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Recover and save' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Play' })).toBeVisible();
@@ -26,7 +26,7 @@ test('popup shows one Needs attention alert only when a recording is held', asyn
   context,
   extensionId,
 }) => {
-  const popup = await openExtPage(context, extensionId, 'popup.html');
+  const popup = await openExtPage(context, extensionId, 'panel.html');
   await expect(popup.getByText('Needs attention')).toHaveCount(0);
   await seedRecording(popup, { id: 'bbbb', status: 'failed' });
   await expect(popup.getByText('Needs attention')).toBeVisible();
@@ -37,7 +37,7 @@ test('Recover and save downloads the file, then the private copy is cleaned up w
   extensionId,
 }) => {
   test.setTimeout(60_000);
-  const seed = await openExtPage(context, extensionId, 'popup.html');
+  const seed = await openExtPage(context, extensionId, 'panel.html');
   await seedRecording(seed, { id: 'cccc', status: 'interrupted', bytes: 3_000_000 });
   const page = await openExtPage(context, extensionId, 'recording.html?id=cccc');
   await expect(page.getByLabel('Recording player')).toBeVisible();
@@ -57,7 +57,7 @@ test('Delete asks for confirmation, then removes the kept copy', async ({
   context,
   extensionId,
 }) => {
-  const seed = await openExtPage(context, extensionId, 'popup.html');
+  const seed = await openExtPage(context, extensionId, 'panel.html');
   await seedRecording(seed, { id: 'dddd', status: 'failed' });
   const page = await openExtPage(context, extensionId, 'recording.html?id=dddd');
   await page.getByRole('button', { name: 'Delete' }).click();
@@ -71,7 +71,7 @@ test('saved recordings are listed, and Delete file removes the file from Downloa
   extensionId,
 }) => {
   test.setTimeout(60_000);
-  const seed = await openExtPage(context, extensionId, 'popup.html');
+  const seed = await openExtPage(context, extensionId, 'panel.html');
   await seedRecording(seed, { id: 'hist1', status: 'interrupted', bytes: 1_000_000 });
   const rec = await openExtPage(context, extensionId, 'recording.html?id=hist1');
   await rec.getByRole('button', { name: 'Recover and save' }).click();
@@ -98,4 +98,40 @@ test('saved recordings are listed, and Delete file removes the file from Downloa
   await list.getByRole('alertdialog').getByRole('button', { name: 'Delete file' }).click();
   await expect(row).toHaveCount(0);
   expect(fs.existsSync(info.path)).toBe(false);
+});
+
+test('the list is paginated and Delete all files clears every file', async ({
+  context,
+  extensionId,
+}) => {
+  const seed = await openExtPage(context, extensionId, 'panel.html');
+  // 20 saved recordings, none with a real download behind them.
+  await seed.evaluate(async () => {
+    const history = Array.from({ length: 20 }, (_, i) => ({
+      id: `h${i}`,
+      name: `Screeno 2026-12-13 10.00.${String(i).padStart(2, '0')}.mp4`,
+      createdAt: Date.now() - i * 1000,
+      durationMs: 5000,
+      bytes: 1_000_000,
+      downloadId: 900_000 + i,
+    }));
+    await chrome.storage.local.set({ history });
+  });
+  const page = await openExtPage(context, extensionId, 'recording.html');
+  await expect(page.getByText('Page 1 of 3')).toBeVisible();
+  await expect(page.getByRole('row')).toHaveCount(9); // header plus 8
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByText('Page 2 of 3')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Previous' })).toBeEnabled();
+
+  // No horizontal scrollbar at the bottom.
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(false);
+
+  await page.getByRole('button', { name: 'Delete all files' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('Delete 20 files from Downloads?');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete all files' }).click();
+  await expect(page.getByText('No recordings yet.')).toBeVisible();
 });

@@ -4,6 +4,9 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   srcDir: 'src',
   modules: ['@wxt-dev/module-react'],
+  // `npm run dev` does not open its own browser. Load .output/chrome-mv3-dev once in Brave and it
+  // reloads itself on every change.
+  webExt: { disabled: true },
   vite: () => ({
     plugins: [tailwindcss()],
   }),
@@ -28,10 +31,10 @@ export default defineConfig({
       'storage',
       'unlimitedStorage',
       'downloads',
-      // Only to show the microphone prompt on the current page (activeTab, no site access).
+      // Only to show the Screeno panel on the page you are on (activeTab, no site access).
       'scripting',
     ],
-    web_accessible_resources: [{ resources: ['mic-permission.html'], matches: ['<all_urls>'] }],
+    web_accessible_resources: [{ resources: ['panel.html'], matches: ['<all_urls>'] }],
     commands: {
       'toggle-recording': {
         suggested_key: { default: 'Alt+Shift+R' },

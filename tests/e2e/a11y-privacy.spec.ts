@@ -31,7 +31,7 @@ const session = (status: string) => ({
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`no serious axe violations (${scheme})`, async ({ context, extensionId }) => {
-    const popup = await openExtPage(context, extensionId, 'popup.html');
+    const popup = await openExtPage(context, extensionId, 'panel.html');
     await popup.emulateMedia({ colorScheme: scheme });
     await expect(popup.getByRole('button', { name: 'Start recording' })).toBeVisible();
     expect(await serious(popup)).toEqual([]);
@@ -68,7 +68,7 @@ test('popup keyboard: tab order reaches every control and focus is visible', asy
   context,
   extensionId,
 }) => {
-  const popup = await openExtPage(context, extensionId, 'popup.html');
+  const popup = await openExtPage(context, extensionId, 'panel.html');
   const seen: string[] = [];
   for (let i = 0; i < 4; i++) {
     await popup.keyboard.press('Tab');
@@ -86,7 +86,7 @@ test('popup keyboard: tab order reaches every control and focus is visible', asy
 });
 
 test('popup recording state: timer is not in a live region', async ({ context, extensionId }) => {
-  const popup = await openExtPage(context, extensionId, 'popup.html');
+  const popup = await openExtPage(context, extensionId, 'panel.html');
   await popup.evaluate((s) => chrome.storage.session.set({ session: s }), session('recording'));
   await expect(popup.getByText('01:05')).toBeVisible();
   const live = popup.getByRole('status');
@@ -100,7 +100,7 @@ test('privacy: no network requests from any Screeno page', async ({ context, ext
     const u = r.url();
     if (!/^(chrome-extension|data|blob|about|chrome):/.test(u)) external.push(u);
   });
-  const popup = await openExtPage(context, extensionId, 'popup.html');
+  const popup = await openExtPage(context, extensionId, 'panel.html');
   await seedRecording(popup, { id: 'net', status: 'failed' });
   for (const p of ['recording.html', 'recording.html?id=net', 'permissions.html']) {
     const page = await openExtPage(context, extensionId, p);

@@ -5,7 +5,7 @@ test('crash recovery: a recording left in "recording" becomes interrupted when t
   context,
   extensionId,
 }) => {
-  const page = await openExtPage(context, extensionId, 'popup.html');
+  const page = await openExtPage(context, extensionId, 'panel.html');
   await seedRecording(page, { id: 'eeee', status: 'recording', bytes: 500_000 });
   // An empty file with no index entry is dropped, a non-empty one is adopted.
   await seedRecording(page, { id: 'ffff', status: 'saved', bytes: 1000 });

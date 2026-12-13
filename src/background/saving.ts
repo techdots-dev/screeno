@@ -209,3 +209,17 @@ export async function reconcileOnBrowserStart() {
   await cleanupSaved();
   await refreshIcon();
 }
+
+export async function deleteAllFiles(): Promise<number> {
+  const all = await listHistory();
+  for (const h of all) await removeFromHistory(h.id, true);
+  return all.length;
+}
+
+export async function deleteAllHeld(): Promise<number> {
+  const held = (await listRecordings()).filter(
+    (r) => r.status === 'interrupted' || r.status === 'failed' || r.status === 'no-space',
+  );
+  for (const r of held) await deleteRecording(r.id);
+  return held.length;
+}

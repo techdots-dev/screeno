@@ -7,6 +7,7 @@ import { getLocal, getSession, setSession } from '@/lib/storage';
 import { privateFileName, type Mode, type Session } from '@/lib/types';
 import { closeOffscreenIfIdle, ensureOffscreen } from './offscreen';
 import { showIdle, showRecording } from './icon';
+import { openPanelOnActiveTab } from './panel';
 import { recordingPageUrl, saveRecording } from './saving';
 
 export async function startRecording(req: {
@@ -169,13 +170,13 @@ export async function toggleFromHotkey() {
   const mode = await getLocal('mode');
   if (mode === 'screen') {
     // The screen picker needs a click, so open the popup instead.
-    await chrome.action.openPopup().catch(() => {});
+    await openPanelOnActiveTab();
     return;
   }
   const res = await startRecording({ mode: 'tab', micDeviceId: await getLocal('micDeviceId') });
   if (!res.ok) {
     await chrome.action.setBadgeBackgroundColor({ color: '#dc2626' });
     await chrome.action.setBadgeText({ text: '!' });
-    await chrome.action.openPopup().catch(() => {});
+    await openPanelOnActiveTab();
   }
 }

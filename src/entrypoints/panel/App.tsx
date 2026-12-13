@@ -10,6 +10,7 @@ import {
   Play,
   Square,
   TriangleAlert,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -72,6 +73,23 @@ function useShortcut() {
   return key;
 }
 
+/** True when shown inside the page by the toolbar button, false in the fallback popup. */
+const EMBEDDED = window.parent !== window;
+
+function closePanel() {
+  if (EMBEDDED) parent.postMessage({ screeno: 'close' }, '*');
+  else window.close();
+}
+
+function CloseButton() {
+  if (!EMBEDDED) return null;
+  return (
+    <Button variant="ghost" size="icon" aria-label="Close" onClick={closePanel}>
+      <X />
+    </Button>
+  );
+}
+
 export function App() {
   const [mode, setMode] = useSetting('mode');
   const [micId, setMicId] = useSetting('micDeviceId');
@@ -103,37 +121,13 @@ export function App() {
   const micIsKnown = micId === '' || mics.some((m) => m.id === micId);
 
   /**
-   * Shows the browser's microphone prompt on the page you are on, through a tiny frame injected
-   * with activeTab (the same idea as Screenity). The popup itself cannot show the prompt.
-   * Browser pages cannot be injected into, so those fall back to a small window.
+   * In the page panel the prompt appears on the page and this panel stays open. Only the
+   * fallback toolbar popup (browser pages) cannot show it, because it closes as the prompt
+   * opens, so there a small window asks instead.
    */
   async function allowMicrophone() {
     setMicError(null);
-    try {
-      if (!tab?.id || !isCapturableUrl(tab.url)) throw new Error('no page');
-      await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        args: [chrome.runtime.getURL('mic-permission.html')],
-        func: (src: string) => {
-          document.getElementById('screeno-mic-frame')?.remove();
-          const f = document.createElement('iframe');
-          f.id = 'screeno-mic-frame';
-          f.src = src;
-          f.allow = 'microphone';
-          f.style.cssText =
-            'position:fixed;top:0;left:0;width:1px;height:1px;border:0;opacity:0.01;pointer-events:none;z-index:2147483647';
-          const done = (e: MessageEvent) => {
-            if (e.source !== f.contentWindow) return;
-            window.removeEventListener('message', done);
-            f.remove();
-          };
-          window.addEventListener('message', done);
-          setTimeout(() => f.remove(), 120_000);
-          document.documentElement.appendChild(f);
-        },
-      });
-    } catch {
-      // A browser page, or injection was refused: use a small window instead.
+    if (!EMBEDDED) {
       void chrome.windows.create({
         url: chrome.runtime.getURL('permissions.html'),
         type: 'popup',
@@ -141,24 +135,34 @@ export function App() {
         height: 360,
         focused: true,
       });
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      const list = await refresh();
+      if (list[0]) await setMicId(list[0].id);
+    } catch (e) {
+      const err = e as DOMException;
+      setMicError(
+        err.name === 'NotFoundError'
+          ? 'No microphone was found.'
+          : /dismiss/i.test(err.message)
+            ? 'The prompt was closed. Choose Allow microphone access again, then press Allow.'
+            : 'The browser blocked the microphone. Allow it in the address bar or in Site settings, then try again.',
+      );
     }
   }
 
-  // The injected frame reports back through session storage. Show a refusal here if still open.
+  // Tell the page how tall the panel is so the frame fits its content.
   useEffect(() => {
-    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-      const r = changes.micPermission?.newValue as { ok: boolean; error: string } | undefined;
-      if (area !== 'session' || !r) return;
-      if (r.ok) setMicError(null);
-      else
-        setMicError(
-          r.error === 'NotFoundError'
-            ? 'No microphone was found.'
-            : 'The browser blocked the microphone. Allow it in the address bar or in Site settings, then try again.',
-        );
-    };
-    chrome.storage.onChanged.addListener(onChanged);
-    return () => chrome.storage.onChanged.removeListener(onChanged);
+    if (!EMBEDDED) return;
+    const post = () =>
+      parent.postMessage({ screeno: 'resize', h: document.documentElement.scrollHeight }, '*');
+    const ro = new ResizeObserver(post);
+    ro.observe(document.body);
+    post();
+    return () => ro.disconnect();
   }, []);
 
   async function start() {
@@ -171,7 +175,7 @@ export function App() {
         tabId: tab?.id,
       });
       if (!res.ok && !res.cancelled) setFailure(res);
-      if (res.ok) window.close();
+      if (res.ok) closePanel();
     } catch {
       toast.error('Could not reach the extension. Try again.');
     } finally {
@@ -211,9 +215,12 @@ export function App() {
         <LiveRegion message={announce} />
         <header className="flex items-center justify-between">
           <h1 className="text-sm font-semibold">Screeno</h1>
-          <Badge variant={paused ? 'secondary' : 'destructive'}>
-            {paused ? 'Paused' : 'Recording'}
-          </Badge>
+          <div className="flex items-center gap-1">
+            <Badge variant={paused ? 'secondary' : 'destructive'}>
+              {paused ? 'Paused' : 'Recording'}
+            </Badge>
+            <CloseButton />
+          </div>
         </header>
         <div className="flex items-center gap-3">
           <Circle
@@ -270,9 +277,12 @@ export function App() {
       <LiveRegion message={announce} />
       <header className="flex items-center justify-between">
         <h1 className="text-sm font-semibold">Screeno</h1>
-        <Button variant="ghost" size="sm" onClick={openRecordingPage}>
-          Recordings
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={openRecordingPage}>
+            Recordings
+          </Button>
+          <CloseButton />
+        </div>
       </header>
 
       <div className="flex flex-col gap-2">
