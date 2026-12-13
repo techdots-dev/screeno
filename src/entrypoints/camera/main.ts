@@ -53,6 +53,32 @@ drag.addEventListener('pointerdown', (e) => {
   drag.addEventListener('pointerup', up);
   drag.addEventListener('pointercancel', up);
 });
+// Turning the camera off here also sets the panel's camera to "No camera", like Screenity.
 document.getElementById('close')!.addEventListener('click', () => {
+  void chrome.storage.local.set({ cameraDeviceId: '' });
   parent.postMessage({ screeno: 'close' }, '*');
+});
+
+// Resize grip: the page resizes the circle from the pointer movement.
+const grip = document.getElementById('resize') as HTMLElement;
+grip.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  grip.setPointerCapture(e.pointerId);
+  let lx = e.screenX;
+  let ly = e.screenY;
+  const move = (m: PointerEvent) => {
+    const d = (m.screenX - lx + (m.screenY - ly)) / 2;
+    parent.postMessage({ screeno: 'resize-by', d }, '*');
+    lx = m.screenX;
+    ly = m.screenY;
+  };
+  const up = () => {
+    grip.removeEventListener('pointermove', move);
+    grip.removeEventListener('pointerup', up);
+    grip.removeEventListener('pointercancel', up);
+    parent.postMessage({ screeno: 'moved' }, '*');
+  };
+  grip.addEventListener('pointermove', move);
+  grip.addEventListener('pointerup', up);
+  grip.addEventListener('pointercancel', up);
 });

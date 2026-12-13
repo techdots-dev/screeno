@@ -61,5 +61,5 @@ test('the round camera page is served and reports drags to its parent', async ({
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/camera.html`);
   await expect(page.locator('#v')).toBeAttached();
-  await expect(page.getByRole('button', { name: 'Hide camera' })).toBeAttached();
+  await expect(page.getByRole('button', { name: 'Turn camera off' })).toBeAttached();
 });

@@ -15,9 +15,14 @@ export async function setCameraBubble(show: boolean): Promise<boolean> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined) return false;
   if (stored !== undefined && stored !== tab.id) await run(stored, removeBubble, []);
-  const pos = (await chrome.storage.local.get('bubblePagePos')).bubblePagePos as
-    { left: number; top: number } | undefined;
-  const ok = await run(tab.id, addBubble, [chrome.runtime.getURL('camera.html'), pos ?? null]);
+  const saved = await chrome.storage.local.get(['bubblePagePos', 'bubbleSize']);
+  const pos = saved.bubblePagePos as { left: number; top: number } | undefined;
+  const size = (saved.bubbleSize as number | undefined) ?? 200;
+  const ok = await run(tab.id, addBubble, [
+    chrome.runtime.getURL('camera.html'),
+    pos ?? null,
+    size,
+  ]);
   if (ok) await chrome.storage.session.set({ [KEY]: tab.id });
   return ok;
 }
@@ -37,10 +42,10 @@ function removeBubble() {
 }
 
 /** Runs inside the page. Must be self-contained. */
-function addBubble(src: string, pos: { left: number; top: number } | null) {
+function addBubble(src: string, pos: { left: number; top: number } | null, startSize: number) {
   const id = 'screeno-camera';
   if (document.getElementById(id)) return;
-  const SIZE = 200;
+  let SIZE = Math.min(480, Math.max(120, startSize));
   const f = document.createElement('iframe');
   f.id = id;
   f.src = src;
@@ -57,10 +62,20 @@ function addBubble(src: string, pos: { left: number; top: number } | null) {
   const onMessage = (e: MessageEvent) => {
     if (e.source !== f.contentWindow) return;
     const d = e.data as { screeno?: string; dx?: number; dy?: number } | null;
+    const rz = e.data as { d?: number } | null;
+    if (d?.screeno === 'resize-by' && typeof rz?.d === 'number') {
+      SIZE = Math.min(480, Math.max(120, SIZE + rz.d));
+      f.style.width = f.style.height = `${SIZE}px`;
+      place(f.offsetLeft, f.offsetTop);
+      return;
+    }
     if (d?.screeno === 'move' && typeof d.dx === 'number' && typeof d.dy === 'number') {
       place(f.offsetLeft + d.dx, f.offsetTop + d.dy);
     } else if (d?.screeno === 'moved') {
-      void chrome.storage.local.set({ bubblePagePos: { left: f.offsetLeft, top: f.offsetTop } });
+      void chrome.storage.local.set({
+        bubblePagePos: { left: f.offsetLeft, top: f.offsetTop },
+        bubbleSize: SIZE,
+      });
     } else if (d?.screeno === 'close') {
       f.remove();
       window.removeEventListener('message', onMessage);

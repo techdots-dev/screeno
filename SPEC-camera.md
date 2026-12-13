@@ -37,7 +37,7 @@ This extends the original build spec. It replaces the "no webcam bubble" non-goa
 - BUB-2: it is an extension iframe (`camera.html`) injected with `scripting`, 200 px wide, 4 px white border, circular, soft shadow, highest z-index below the panel, no mirroring, object-fit cover.
 - BUB-3: drag by pressing anywhere on the circle. It follows the pointer with no lag, stays fully inside the window, and keeps its place until the page reloads.
 - BUB-4: the last position is remembered (`bubblePagePos`) and used the next time it is shown. The default is the bottom left, 24 px from the edges.
-- BUB-5: hovering the circle shows a small "x" at the top right. It hides the camera for this page. Choosing a camera again in the panel brings it back.
+- BUB-5: hovering the circle fades in the same two controls Screenity has, with the same look. A small dark blurred pill at the top left holds a thin cross "Turn camera off": it removes the circle and sets the panel's camera to "No camera". A square-ish grip at the bottom right (resize arrows) resizes the circle by dragging, from 120 to 480 px, and the size is remembered (`bubbleSize`). Both controls are keyboard reachable and show while focused.
 - BUB-6: choosing "No camera", or Camera mode, removes it. Opening the panel on another tab moves it to that tab (one bubble at a time).
 - BUB-7: it plays the camera at 640x480, 30 fps. It uses its own stream, so the recorder does not composite or re-encode it.
 - BUB-8: it is recorded because it is part of the page. It is not drawn into the video by the recorder, so there is no double circle and no extra CPU.
