@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Circle, Mic, Pause, Play, Square, TriangleAlert, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -36,14 +36,18 @@ function useActiveTab() {
 function useMicrophones() {
   const [mics, setMics] = useState<{ id: string; label: string }[]>([]);
   const [labelled, setLabelled] = useState(false);
-  useEffect(() => {
-    navigator.mediaDevices.enumerateDevices().then((all) => {
-      const inputs = all.filter((d) => d.kind === 'audioinput' && d.deviceId !== 'default');
-      setLabelled(inputs.some((d) => d.label !== ''));
-      setMics(inputs.map((d) => ({ id: d.deviceId, label: d.label })).filter((d) => d.label));
-    });
+  const refresh = useCallback(async () => {
+    const all = await navigator.mediaDevices.enumerateDevices();
+    const inputs = all.filter((d) => d.kind === 'audioinput' && d.deviceId !== 'default');
+    setLabelled(inputs.some((d) => d.label !== ''));
+    const list = inputs.map((d) => ({ id: d.deviceId, label: d.label })).filter((d) => d.label);
+    setMics(list);
+    return list;
   }, []);
-  return { mics, labelled };
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  return { mics, labelled, refresh };
 }
 
 function useShortcut() {
@@ -63,7 +67,7 @@ export function App() {
   const [session] = useSession();
   const [recordings] = useRecordings();
   const tab = useActiveTab();
-  const { mics, labelled } = useMicrophones();
+  const { mics, labelled, refresh } = useMicrophones();
   const shortcut = useShortcut();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<StartResult | null>(null);
@@ -81,6 +85,19 @@ export function App() {
   const capturable = isCapturableUrl(tab?.url);
   const cannotCapture = mode === 'tab' && tab !== null && !capturable;
   const micIsKnown = micId === '' || mics.some((m) => m.id === micId);
+
+  /** Asks for the microphone right here. The permissions page is the fallback if it is blocked. */
+  async function allowMicrophone() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      const list = await refresh();
+      if (list[0]) await setMicId(list[0].id);
+    } catch {
+      toast.error('Microphone is blocked. Opening the permissions page.');
+      chrome.tabs.create({ url: chrome.runtime.getURL('permissions.html') });
+    }
+  }
 
   async function start() {
     setBusy(true);
@@ -220,7 +237,7 @@ export function App() {
         <Select
           value={micIsKnown && micId ? micId : NONE}
           onValueChange={(v) => {
-            if (v === ALLOW) chrome.tabs.create({ url: chrome.runtime.getURL('permissions.html') });
+            if (v === ALLOW) void allowMicrophone();
             else setMicId(v === NONE ? '' : v);
           }}
         >
