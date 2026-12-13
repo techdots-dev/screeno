@@ -1,4 +1,4 @@
-import { sendToRecorder, type StartResult } from '@/lib/messages';
+import { sendToRecorder, type RecorderStartInfo, type StartResult } from '@/lib/messages';
 import { isCapturableUrl } from '@/lib/capturable';
 import { recordingFileName } from '@/lib/format';
 import { getFileByName } from '@/lib/opfs';
@@ -10,6 +10,14 @@ import { closeOffscreenIfIdle, ensureOffscreen } from './offscreen';
 import { showIdle, showRecording } from './icon';
 import { openPanelOnActiveTab } from './panel';
 import { recordingPageUrl, saveRecording } from './saving';
+
+/** Session changes run one at a time, so a tick can never overwrite a pause or a stop. */
+let chain: Promise<unknown> = Promise.resolve();
+function serial<T>(fn: () => Promise<T>): Promise<T> {
+  const p = chain.then(fn, fn);
+  chain = p.catch(() => undefined);
+  return p;
+}
 
 export async function startRecording(req: {
   mode: Mode;
@@ -61,20 +69,27 @@ export async function startRecording(req: {
     micOn: Boolean(req.micDeviceId),
     cameraOn: Boolean(req.cameraDeviceId) || req.mode === 'camera',
     noSystemAudio: false,
-    warning: null,
   };
   await setSession(session);
   // The stream ID is single use and expires within seconds, so it goes straight to the recorder.
-  await ensureOffscreen();
-  const info = await sendToRecorder('rec-start', {
-    id,
-    mode: req.mode,
-    streamId,
-    withAudio,
-    micDeviceId: req.micDeviceId,
-    cameraDeviceId: req.cameraDeviceId,
-    quality: await getLocal('quality'),
-  });
+  let info: RecorderStartInfo;
+  try {
+    await ensureOffscreen();
+    info = await sendToRecorder('rec-start', {
+      id,
+      mode: req.mode,
+      streamId,
+      withAudio,
+      micDeviceId: req.micDeviceId,
+      cameraDeviceId: req.cameraDeviceId,
+      quality: await getLocal('quality'),
+    });
+  } catch (e) {
+    // Never leave a session stuck in "starting": every later Start would be refused.
+    await setSession(null);
+    await closeOffscreenIfIdle();
+    return { ok: false, error: `Recording could not start. (${String(e)})`, errorKind: 'other' };
+  }
   if (!info.ok || !info.ext) {
     await setSession(null);
     await closeOffscreenIfIdle();
@@ -109,29 +124,40 @@ export async function startRecording(req: {
   return { ok: true };
 }
 
-export async function pauseRecording(): Promise<{ ok: boolean }> {
-  const s = await getSession();
-  if (s?.status !== 'recording') return { ok: false };
-  await sendToRecorder('rec-pause', { id: s.id });
-  await setSession({ ...s, status: 'paused' });
-  await showRecording(s.elapsedMs, true);
-  return { ok: true };
-}
+export const pauseRecording = (): Promise<{ ok: boolean }> =>
+  serial(async () => {
+    const s = await getSession();
+    if (s?.status !== 'recording') return { ok: false };
+    await sendToRecorder('rec-pause', { id: s.id });
+    await setSession({ ...s, status: 'paused' });
+    await showRecording(s.elapsedMs, true);
+    return { ok: true };
+  });
 
-export async function resumeRecording(): Promise<{ ok: boolean }> {
-  const s = await getSession();
-  if (s?.status !== 'paused') return { ok: false };
-  await sendToRecorder('rec-resume', { id: s.id });
-  await setSession({ ...s, status: 'recording' });
-  await showRecording(s.elapsedMs, false);
-  return { ok: true };
-}
+export const resumeRecording = (): Promise<{ ok: boolean }> =>
+  serial(async () => {
+    const s = await getSession();
+    if (s?.status !== 'paused') return { ok: false };
+    await sendToRecorder('rec-resume', { id: s.id });
+    await setSession({ ...s, status: 'recording' });
+    await showRecording(s.elapsedMs, false);
+    return { ok: true };
+  });
 
-/** Finalise the file, open the recording page, and start saving to Downloads. */
-export async function stopRecording(): Promise<{ ok: boolean }> {
-  const s = await getSession();
-  if (!s || s.status === 'stopping' || s.status === 'starting') return { ok: false };
-  await setSession({ ...s, status: 'stopping' });
+/**
+ * Finalise the file, open the recording page, and start saving to Downloads. Claiming the stop is
+ * serialised, so two triggers (button and a closing tab) cannot both stop the same recording.
+ * When an id is given, a stop meant for an older recording is ignored.
+ */
+export async function stopRecording(onlyId?: string): Promise<{ ok: boolean }> {
+  const s = await serial(async () => {
+    const cur = await getSession();
+    if (!cur || (onlyId && cur.id !== onlyId)) return null;
+    if (cur.status !== 'recording' && cur.status !== 'paused') return null;
+    await setSession({ ...cur, status: 'stopping' });
+    return cur;
+  });
+  if (!s) return { ok: false };
 
   let bytes = s.bytes;
   let durationMs = s.elapsedMs;
@@ -154,22 +180,18 @@ export async function stopRecording(): Promise<{ ok: boolean }> {
   return { ok: true };
 }
 
-export async function onTick(id: string, elapsedMs: number, bytes: number) {
-  const s = await getSession();
-  if (!s || s.id !== id || (s.status !== 'recording' && s.status !== 'paused')) return;
-  await setSession({ ...s, elapsedMs, bytes });
-  if (s.status === 'recording') await showRecording(elapsedMs, false);
-}
-
-export async function onWarning(id: string, warning: 'low-disk' | null) {
-  const s = await getSession();
-  if (s?.id === id) await setSession({ ...s, warning });
-}
+export const onTick = (id: string, elapsedMs: number, bytes: number) =>
+  serial(async () => {
+    const s = await getSession();
+    if (!s || s.id !== id || (s.status !== 'recording' && s.status !== 'paused')) return;
+    await setSession({ ...s, elapsedMs, bytes });
+    if (s.status === 'recording') await showRecording(elapsedMs, false);
+  });
 
 /** The recorded tab closed. */
 export async function onTabRemoved(tabId: number) {
   const s = await getSession();
-  if (s?.mode === 'tab' && s.tabId === tabId) await stopRecording();
+  if (s?.mode === 'tab' && s.tabId === tabId) await stopRecording(s.id);
 }
 
 export async function toggleFromHotkey() {
@@ -185,7 +207,7 @@ export async function toggleFromHotkey() {
     return;
   }
   const res = await startRecording({
-    mode: 'tab',
+    mode,
     micDeviceId: await getLocal('micDeviceId'),
     cameraDeviceId: await getLocal('cameraDeviceId'),
   });

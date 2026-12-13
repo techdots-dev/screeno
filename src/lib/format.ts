@@ -95,6 +95,3 @@ export function fitRect(srcW: number, srcH: number, dstW = OUT_WIDTH, dstH = OUT
   const h = Math.round(srcH * scale);
   return { x: Math.floor((dstW - w) / 2), y: Math.floor((dstH - h) / 2), w, h };
 }
-
-export const LOW_DISK_STOP_BYTES = 500 * 1024 * 1024;
-export const LOW_DISK_WARN_BYTES = 2 * 1024 * 1024 * 1024;

@@ -23,7 +23,7 @@ export async function getRecording(id: string): Promise<RecordingMeta | undefine
 
 export const addRecording = (meta: RecordingMeta) =>
   mutate((list) => {
-    list.push(meta);
+    if (!list.some((r) => r.id === meta.id)) list.push(meta);
   });
 
 export const updateRecording = (id: string, patch: Partial<RecordingMeta>) =>

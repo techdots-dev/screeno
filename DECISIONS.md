@@ -38,3 +38,9 @@ The fixed 1080p output is now the default of a Settings tab in the panel: 720p, 
 ## Camera circle placement
 
 The circle is placed in a miniature of the frame in the panel (Record view and the recording popup), not as a live bubble in the page. An in-page bubble would be captured in Tab and Screen recordings on top of the composited one, and would be missing when another window is shared. The position is stored as `bubblePos` (fractions of the frame) and the recorder follows changes live, so it can be moved during recording from the toolbar popup.
+
+## Output shape follows the source, and review fixes
+
+- Output no longer has black bars for a tab that is not 16:9. The first frame fixes the output shape (within the chosen quality, even dimensions). Bars only appear if the source changes shape mid-recording, because a video file cannot change size.
+- Code review fixes: a failed start no longer leaves the session in "starting"; session changes (tick, pause, resume, stop) run one at a time; stop is claimed once and a stale recorder-ended event is ignored; the recorder releases capture and the file on any failed start or stop; the hotkey respects Camera mode; a download that finishes before its id is stored is finalised; browser-start reconcile runs once at a time and does not duplicate entries; Preview URLs encode each path segment; the panel and camera pages use `use_dynamic_url` so a website cannot frame them. The never-implemented low-disk warning code was removed (free-space estimates were unreliable, see the earlier decision).
+- Appearance (System, Light, Dark) is three icon buttons in Settings.

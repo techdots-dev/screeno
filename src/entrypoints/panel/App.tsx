@@ -7,13 +7,16 @@ import {
   ChevronDown,
   FolderOpen,
   Info,
+  Laptop,
   Mic,
+  Moon,
   MicOff,
   Monitor,
   Pause,
   Play,
   Settings,
   Square,
+  Sun,
   TriangleAlert,
   X,
 } from 'lucide-react';
@@ -36,7 +39,6 @@ import { sendToBackground, type StartResult } from '@/lib/messages';
 import { needsAttention } from '@/lib/recordings';
 import { previewFile } from '@/lib/preview';
 import { useHistory, useRecordings, useSession, useSetting } from '@/lib/storage';
-import type { Theme } from '@/lib/theme';
 import type { Mode } from '@/lib/types';
 
 const NONE = 'none';
@@ -418,15 +420,6 @@ export function App() {
             {paused ? <Play /> : <Pause />}
           </Button>
         </div>
-        {session.warning === 'low-disk' && (
-          <Alert variant="destructive" className="rounded-2xl">
-            <TriangleAlert />
-            <AlertTitle>Low disk space</AlertTitle>
-            <AlertDescription className="text-destructive">
-              Less than 2 GB is free. Recording stops at 500 MB.
-            </AlertDescription>
-          </Alert>
-        )}
         {session.micError && (
           <Alert className="rounded-2xl">
             <MicOff />
@@ -540,19 +533,39 @@ export function App() {
             </p>
           </div>
           <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
-            <Label htmlFor="theme" className="text-sm font-medium">
+            <Label id="theme-label" className="text-sm font-medium">
               Appearance
             </Label>
-            <Select value={theme} onValueChange={(v) => void setTheme(v as Theme)}>
-              <SelectTrigger id="theme" aria-label="Appearance" className="h-11 w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="system">System</SelectItem>
-                <SelectItem value="light">Light</SelectItem>
-                <SelectItem value="dark">Dark</SelectItem>
-              </SelectContent>
-            </Select>
+            <div
+              role="radiogroup"
+              aria-label="Appearance"
+              className="bg-muted flex w-fit rounded-full p-1"
+            >
+              {(
+                [
+                  ['system', 'System', Laptop],
+                  ['light', 'Light', Sun],
+                  ['dark', 'Dark', Moon],
+                ] as const
+              ).map(([value, label, Icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === value}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => void setTheme(value)}
+                  className={`focus-visible:ring-ring/50 flex size-9 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] ${
+                    theme === value
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-foreground/70 hover:text-foreground'
+                  }`}
+                >
+                  <Icon className="size-4" />
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       ) : view === 'videos' ? (

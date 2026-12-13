@@ -26,6 +26,7 @@ export class RecorderCore {
   private ctx: AudioContext | null = null;
   private stopFit: (() => void) | null = null;
   private tracks: MediaStreamTrack[] = [];
+  private opened = false;
   private startedAt = 0;
   private pausedAt = 0;
   private pausedTotal = 0;
@@ -53,6 +54,7 @@ export class RecorderCore {
 
   async start(source: MediaStream): Promise<void> {
     await this.writer.open(this.o.fileName);
+    this.opened = true;
 
     const srcVideo = source.getVideoTracks()[0];
     if (!srcVideo) throw new Error('No video track in the captured stream');
@@ -126,10 +128,31 @@ export class RecorderCore {
     if (!this.recorder || !this.finished) throw new Error('Not started');
     const duration = this.elapsedMs;
     if (this.recorder.state !== 'inactive') this.recorder.stop();
-    const result = await this.finished;
+    try {
+      const result = await this.finished;
+      return { bytes: result.bytes, durationMs: duration };
+    } finally {
+      await this.release();
+    }
+  }
+
+  /** Stops everything this recorder opened. Used after a failed start or a failed stop. */
+  async dispose(): Promise<void> {
+    try {
+      if (this.recorder && this.recorder.state !== 'inactive') this.recorder.stop();
+    } catch {
+      /* already stopping */
+    }
+    if (this.opened) await this.writer.close().catch(() => 0);
+    await this.release();
+  }
+
+  private async release() {
     this.stopFit?.();
+    this.stopFit = null;
     this.tracks.forEach((t) => t.stop());
+    this.tracks = [];
     await this.ctx?.close().catch(() => {});
-    return { bytes: result.bytes, durationMs: duration };
+    this.ctx = null;
   }
 }

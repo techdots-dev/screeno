@@ -54,6 +54,15 @@ export async function saveRecording(id: string): Promise<{ ok: boolean; error?: 
       bytes: file.size,
     });
     await showSaving();
+    // A small file can finish before its id was stored above, and that event was then dropped.
+    const [now] = await chrome.downloads.search({ id: downloadId });
+    if (now && (now.state === 'complete' || now.state === 'interrupted')) {
+      await onDownloadChanged({
+        id: downloadId,
+        state: { current: now.state },
+        error: now.error ? { current: now.error } : undefined,
+      } as chrome.downloads.DownloadDelta);
+    }
     return { ok: true };
   } catch (e) {
     await updateRecording(id, {
@@ -154,7 +163,16 @@ export async function removeFromHistory(id: string, deleteFile: boolean) {
 }
 
 /** FR-13: on browser start, live recordings become interrupted, finished ones are cleaned up. */
-export async function reconcileOnBrowserStart() {
+let reconciling: Promise<void> | null = null;
+export function reconcileOnBrowserStart(): Promise<void> {
+  // Browser start and a worker wake can both ask at once. One run at a time.
+  reconciling ??= reconcile().finally(() => {
+    reconciling = null;
+  });
+  return reconciling;
+}
+
+async function reconcile() {
   const files = await listFileNames();
   let list = await listRecordings();
 

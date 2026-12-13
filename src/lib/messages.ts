@@ -37,11 +37,9 @@ export interface BackgroundApi {
   tick: { req: { id: string; elapsedMs: number; bytes: number }; res: { ok: boolean } };
   /** From the recorder: the source ended on its own, or the recording must stop. */
   'recorder-ended': {
-    req: { id: string; reason: 'source-ended' | 'low-disk' | 'write-error' };
+    req: { id: string; reason: 'source-ended' | 'write-error' };
     res: { ok: boolean };
   };
-  /** From the recorder: free space is under the warning threshold. */
-  'recorder-warning': { req: { id: string; warning: 'low-disk' | null }; res: { ok: boolean } };
 }
 
 export interface RecorderStartInfo {

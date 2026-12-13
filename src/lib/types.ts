@@ -20,7 +20,6 @@ export interface Session {
   micError?: string;
   /** Screen mode: the browser did not offer system audio. */
   noSystemAudio: boolean;
-  warning: 'low-disk' | null;
 }
 
 export type RecordingStatus =

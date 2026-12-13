@@ -5,7 +5,6 @@ import { setCameraBubble } from '@/background/camera-bubble';
 import {
   onTabRemoved,
   onTick,
-  onWarning,
   pauseRecording,
   resumeRecording,
   startRecording,
@@ -55,12 +54,7 @@ export default defineBackground({
         return { ok: true };
       },
       'recorder-ended': async (m) => {
-        await stopRecording();
-        void m.reason;
-        return { ok: true };
-      },
-      'recorder-warning': async (m) => {
-        await onWarning(m.id, m.warning);
+        await stopRecording(m.id);
         return { ok: true };
       },
     });

@@ -64,7 +64,7 @@ test('the round camera page is served and reports drags to its parent', async ({
   await expect(page.getByRole('button', { name: 'Turn camera off' })).toBeAttached();
 });
 
-test('Settings > Appearance switches the panel between light and dark', async ({
+test('Settings > Appearance icons switch the panel between light and dark', async ({
   context,
   extensionId,
 }) => {
@@ -72,14 +72,11 @@ test('Settings > Appearance switches the panel between light and dark', async ({
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(panel(extensionId));
   await page.getByRole('tab', { name: 'Settings' }).click();
-  await page.getByRole('combobox', { name: 'Appearance' }).click();
-  await page.getByRole('option', { name: 'Dark' }).click();
+  await page.getByRole('radio', { name: 'Dark' }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
-  await page.getByRole('combobox', { name: 'Appearance' }).click();
-  await page.getByRole('option', { name: 'Light' }).click();
+  await page.getByRole('radio', { name: 'Light' }).click();
   await expect(page.locator('html')).not.toHaveClass(/dark/);
-  await page.getByRole('combobox', { name: 'Appearance' }).click();
-  await page.getByRole('option', { name: 'System' }).click();
+  await page.getByRole('radio', { name: 'System' }).click();
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveClass(/dark/);
 });

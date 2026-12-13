@@ -28,9 +28,3 @@ export async function listFileNames(): Promise<string[]> {
   for await (const name of dir.keys()) names.push(name);
   return names;
 }
-
-/** Free space as the browser reports it. With unlimitedStorage, quota is usage plus free disk. */
-export async function freeSpaceBytes(): Promise<number> {
-  const { quota = 0, usage = 0 } = await navigator.storage.estimate();
-  return Math.max(0, quota - usage);
-}

@@ -26,7 +26,6 @@ const session = (status: string) => ({
   bytes: 12_345_678,
   micOn: true,
   noSystemAudio: false,
-  warning: null,
 });
 
 for (const scheme of ['light', 'dark'] as const) {

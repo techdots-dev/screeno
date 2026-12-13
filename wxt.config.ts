@@ -13,7 +13,7 @@ export default defineConfig({
   manifest: {
     name: 'Screeno',
     description: 'Record a tab or your screen to disk, with no size limit.',
-    minimum_chrome_version: '116',
+    minimum_chrome_version: '117',
     icons: {
       16: 'icon/idle-16.png',
       32: 'icon/idle-32.png',
@@ -34,7 +34,11 @@ export default defineConfig({
       // Only to show the Screeno panel on the page you are on (activeTab, no site access).
       'scripting',
     ],
-    web_accessible_resources: [{ resources: ['panel.html', 'camera.html'], matches: ['<all_urls>'] }],
+    // use_dynamic_url: the framed pages get a per-session address, so a website cannot embed them
+    // by guessing the extension id (no camera or panel clickjacking from a hostile page).
+    web_accessible_resources: [
+      { resources: ['panel.html', 'camera.html'], matches: ['<all_urls>'], use_dynamic_url: true },
+    ],
     commands: {
       'toggle-recording': {
         suggested_key: { default: 'Alt+Shift+R' },

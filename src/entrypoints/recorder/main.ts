@@ -12,7 +12,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let ended = false;
 const urls = new Map<string, string>();
 
-function end(reason: 'source-ended' | 'low-disk' | 'write-error') {
+function end(reason: 'source-ended' | 'write-error') {
   if (ended) return;
   ended = true;
   void sendToBackground('recorder-ended', { id: currentId, reason });
@@ -77,6 +77,7 @@ listenRecorder({
     } catch (e) {
       capture.getTracks().forEach((t) => t.stop());
       mic?.getTracks().forEach((t) => t.stop());
+      await core.dispose();
       core = null;
       return { ok: false, error: `Recording could not start: ${String(e)}`, errorKind: 'other' };
     }
