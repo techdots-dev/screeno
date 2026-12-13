@@ -72,13 +72,15 @@ function useDevices(kind: 'audioinput' | 'videoinput') {
  * stored and the recorder follows it live. It is not an in-page bubble, so it is never captured
  * twice and it works when you share another window or the whole screen.
  */
-function BubblePlacer({ deviceId }: { deviceId: string }) {
+function BubblePlacer({ deviceId, live = true }: { deviceId: string; live?: boolean }) {
   const [pos, setPos] = useSetting('bubblePos');
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const D = 280 / 1920; // circle diameter as a share of the frame width
 
   useEffect(() => {
+    // While recording, the recorder already holds the camera. A second stream would add load.
+    if (!live) return;
     let stream: MediaStream | null = null;
     let gone = false;
     navigator.mediaDevices
@@ -95,7 +97,7 @@ function BubblePlacer({ deviceId }: { deviceId: string }) {
       gone = true;
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [deviceId]);
+  }, [deviceId, live]);
 
   const put = (x: number, y: number) => {
     const half = D / 2;
@@ -542,7 +544,7 @@ export function App() {
           </Alert>
         )}
         {session.cameraOn && !session.camError && session.mode !== 'camera' && camId && (
-          <BubblePlacer deviceId={camId} />
+          <BubblePlacer deviceId={camId} live={false} />
         )}
         {session.camError && (
           <Alert className="rounded-2xl">
