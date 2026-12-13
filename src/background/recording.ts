@@ -94,6 +94,8 @@ export async function startRecording(req: {
     ...session,
     ext: info.ext,
     status: 'recording',
+    micOn: Boolean(req.micDeviceId) && !info.micFailed,
+    micError: info.micFailed,
     noSystemAudio: req.mode === 'screen' && !info.audio,
   });
   await showRecording(0, false);

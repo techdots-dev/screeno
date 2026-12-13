@@ -36,6 +36,7 @@ import {
 import { LiveRegion } from '@/components/live-region';
 import { StatusBadge } from '@/components/status-badge';
 import { formatBytes, formatElapsed } from '@/lib/format';
+import { previewFile as openPreview } from '@/lib/preview';
 import { sendToBackground } from '@/lib/messages';
 import { getFileByName } from '@/lib/opfs';
 import { needsAttention } from '@/lib/recordings';
@@ -374,12 +375,8 @@ function useExists(entries: HistoryEntry[]) {
   return exists;
 }
 
-/** Opens the saved file in a browser tab, where the browser's own player plays it. */
 async function previewFile(downloadId: number) {
-  const [item] = await chrome.downloads.search({ id: downloadId });
-  if (!item?.exists) return toast.error('The file is no longer in Downloads.');
-  const path = item.filename.replace(/\\/g, '/');
-  await chrome.tabs.create({ url: `file://${path.startsWith('/') ? '' : '/'}${encodeURI(path)}` });
+  if (!(await openPreview(downloadId))) toast.error('The file is no longer in Downloads.');
 }
 
 function HistoryTable({ items }: { items: HistoryEntry[] }) {

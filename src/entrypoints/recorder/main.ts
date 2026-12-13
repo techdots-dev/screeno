@@ -45,14 +45,15 @@ listenRecorder({
       const d = describeCaptureError(err.name, m.mode);
       return { ok: false, error: `${d.error} (${err.name}: ${err.message})`, errorKind: d.kind };
     }
+    // A microphone that cannot be opened does not stop the recording. It starts without it.
     let mic: MediaStream | null = null;
+    let micFailed: string | undefined;
     if (m.micDeviceId) {
       try {
         mic = await openMicrophone(m.micDeviceId);
       } catch (e) {
-        capture.getTracks().forEach((t) => t.stop());
-        const d = describeCaptureError((e as DOMException).name, 'mic');
-        return { ok: false, error: d.error, errorKind: d.kind };
+        const err = e as DOMException;
+        micFailed = err.name === 'NotAllowedError' ? 'blocked' : err.name;
       }
     }
     currentId = m.id;
@@ -74,7 +75,7 @@ listenRecorder({
       return { ok: false, error: `Recording could not start: ${String(e)}`, errorKind: 'other' };
     }
     startTicking();
-    return { ok: true, ext, mimeType, audio: capture.getAudioTracks().length > 0 };
+    return { ok: true, ext, mimeType, audio: capture.getAudioTracks().length > 0, micFailed };
   },
   'rec-stop': async () => {
     if (timer) clearInterval(timer);

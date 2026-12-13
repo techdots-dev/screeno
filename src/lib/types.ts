@@ -13,6 +13,8 @@ export interface Session {
   elapsedMs: number;
   bytes: number;
   micOn: boolean;
+  /** Why the chosen microphone is not in the recording, when it could not be opened. */
+  micError?: string;
   /** Screen mode: the browser did not offer system audio. */
   noSystemAudio: boolean;
   warning: 'low-disk' | null;

@@ -41,8 +41,8 @@ function togglePanelInPage(src: string) {
   f.allow = 'microphone';
   f.title = 'Screeno';
   f.style.cssText =
-    'position:fixed;top:12px;right:12px;width:320px;height:420px;border:1px solid rgba(128,128,128,.35);' +
-    'border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);z-index:2147483647;color-scheme:normal;background:transparent';
+    'position:fixed;top:16px;right:16px;width:340px;height:440px;border:1px solid rgba(128,128,128,.25);' +
+    'border-radius:28px;box-shadow:0 12px 40px rgba(0,0,0,.22);z-index:2147483647;color-scheme:normal;background:transparent';
   const onMessage = (e: MessageEvent) => {
     if (e.source !== f.contentWindow) return;
     const d = e.data as { screeno?: string; h?: number } | null;

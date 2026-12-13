@@ -25,10 +25,18 @@ export async function openCapture(
 }
 
 export async function openMicrophone(deviceId: string): Promise<MediaStream> {
-  return navigator.mediaDevices.getUserMedia({
-    audio: { deviceId: { exact: deviceId }, echoCancellation: true, noiseSuppression: true },
-    video: false,
-  });
+  const base = { echoCancellation: true, noiseSuppression: true };
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { deviceId: { exact: deviceId }, ...base },
+      video: false,
+    });
+  } catch (e) {
+    // A saved device that is unplugged or renamed: use the default microphone instead.
+    const name = (e as DOMException).name;
+    if (name !== 'OverconstrainedError' && name !== 'NotFoundError') throw e;
+    return navigator.mediaDevices.getUserMedia({ audio: base, video: false });
+  }
 }
 
 /**

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AppWindow,
-  Circle,
+  ChevronDown,
+  FolderOpen,
   Info,
+  LayoutGrid,
   Mic,
   MicOff,
   Monitor,
@@ -10,6 +12,7 @@ import {
   Play,
   Square,
   TriangleAlert,
+  Video,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -24,14 +27,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { LiveRegion } from '@/components/live-region';
 import { isCapturableUrl } from '@/lib/capturable';
 import { GB_PER_HOUR_ESTIMATE, formatBytes, formatElapsed } from '@/lib/format';
 import { sendToBackground, type StartResult } from '@/lib/messages';
 import { needsAttention } from '@/lib/recordings';
-import { useRecordings, useSession, useSetting } from '@/lib/storage';
+import { previewFile } from '@/lib/preview';
+import { useHistory, useRecordings, useSession, useSetting } from '@/lib/storage';
 import type { Mode } from '@/lib/types';
 
 const NONE = 'none';
@@ -90,6 +93,83 @@ function CloseButton() {
   );
 }
 
+/** "Your videos" tab: the latest saved recordings, with Preview and Show in folder. */
+function VideosView({ onOpenAll }: { onOpenAll: () => void }) {
+  const [history] = useHistory();
+  const [recordings] = useRecordings();
+  const held = recordings.filter(needsAttention);
+  const latest = history.slice(0, 5);
+  return (
+    <>
+      <div className="bg-muted/40 flex flex-col gap-2 p-4">
+        {held.length > 0 && (
+          <Alert className="rounded-2xl">
+            <Info />
+            <AlertTitle>Needs attention</AlertTitle>
+            <AlertDescription>
+              <p>
+                {held.length === 1 ? 'A recording is' : `${held.length} recordings are`} kept here.{' '}
+                <button type="button" className="underline underline-offset-2" onClick={onOpenAll}>
+                  Open recording page
+                </button>
+              </p>
+            </AlertDescription>
+          </Alert>
+        )}
+        {latest.length === 0 ? (
+          <p className="text-muted-foreground py-6 text-center text-sm">
+            No recordings yet. Finished recordings go to your Downloads folder.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {latest.map((h) => (
+              <li
+                key={h.id}
+                className="bg-card flex items-center gap-2 rounded-2xl border py-2 pr-1 pl-3 shadow-sm"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{h.name}</p>
+                  <p className="text-muted-foreground truncate text-xs">
+                    {formatElapsed(h.durationMs)} - {formatBytes(h.bytes)}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="rounded-full"
+                  aria-label={`Preview ${h.name}`}
+                  title="Preview video"
+                  onClick={async () => {
+                    if (!(await previewFile(h.downloadId)))
+                      toast.error('The file is no longer in Downloads.');
+                  }}
+                >
+                  <Play />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="rounded-full"
+                  aria-label={`Show ${h.name} in folder`}
+                  title="Show in folder"
+                  onClick={() => sendToBackground('show-in-folder', { id: h.id })}
+                >
+                  <FolderOpen />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="p-4 pt-3">
+        <Button variant="outline" className="h-12 w-full rounded-full" onClick={onOpenAll}>
+          {history.length > 5 ? `See all ${history.length} recordings` : 'Open recordings page'}
+        </Button>
+      </div>
+    </>
+  );
+}
+
 export function App() {
   const [mode, setMode] = useSetting('mode');
   const [micId, setMicId] = useSetting('micDeviceId');
@@ -106,6 +186,7 @@ export function App() {
   const [failure, setFailure] = useState<StartResult | null>(null);
   const [announce, setAnnounce] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
+  const [view, setView] = useState<'record' | 'videos'>('record');
 
   // Announce only start, pause, resume and stop.
   const status = session?.status;
@@ -211,36 +292,55 @@ export function App() {
   if (session && session.status !== 'starting') {
     const paused = session.status === 'paused';
     return (
-      <main className="flex w-full max-w-80 flex-col gap-4 p-4">
+      <main className="bg-background flex w-full max-w-[340px] flex-col gap-3 p-4">
         <LiveRegion message={announce} />
         <header className="flex items-center justify-between">
           <h1 className="text-sm font-semibold">Screeno</h1>
-          <div className="flex items-center gap-1">
-            <Badge variant={paused ? 'secondary' : 'destructive'}>
-              {paused ? 'Paused' : 'Recording'}
-            </Badge>
-            <CloseButton />
-          </div>
+          <CloseButton />
         </header>
-        <div className="flex items-center gap-3">
-          <Circle
+        {/* Pill toolbar: stop, timer, pause. */}
+        <div className="bg-card flex items-center gap-3 rounded-full border p-2 pr-4 shadow-sm">
+          <Button
+            variant="destructive"
+            size="icon"
+            className="size-10 rounded-full"
+            aria-label="Stop recording"
+            onClick={act('stop')}
+          >
+            <Square className="fill-current" />
+          </Button>
+          <span
             aria-hidden
-            className={`size-4 fill-destructive text-destructive ${paused ? 'opacity-40' : 'motion-safe:animate-pulse'}`}
+            className={`bg-destructive size-2.5 rounded-full ${paused ? 'opacity-40' : 'motion-safe:animate-pulse'}`}
           />
-          <span className="text-2xl font-semibold tabular-nums">
+          <span className="text-lg font-semibold tabular-nums">
             {formatElapsed(session.elapsedMs)}
           </span>
+          <Badge variant={paused ? 'secondary' : 'destructive'} className="ml-auto">
+            {paused ? 'Paused' : 'Recording'}
+          </Badge>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="rounded-full"
+            aria-label={paused ? 'Resume' : 'Pause'}
+            onClick={act(paused ? 'resume' : 'pause')}
+          >
+            {paused ? <Play /> : <Pause />}
+          </Button>
         </div>
-        <dl className="text-muted-foreground grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dl className="bg-muted/50 text-muted-foreground grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-2xl border p-3 text-sm">
           <dt>Size on disk</dt>
-          <dd className="text-foreground">{formatBytes(session.bytes)}</dd>
+          <dd className="text-foreground text-right">{formatBytes(session.bytes)}</dd>
           <dt>Source</dt>
-          <dd className="text-foreground">{session.mode === 'tab' ? 'Tab' : 'Screen'}</dd>
+          <dd className="text-foreground text-right">
+            {session.mode === 'tab' ? 'Tab' : 'Screen'}
+          </dd>
           <dt>Microphone</dt>
-          <dd className="text-foreground">{session.micOn ? 'On' : 'Off'}</dd>
+          <dd className="text-foreground text-right">{session.micOn ? 'On' : 'Off'}</dd>
         </dl>
         {session.warning === 'low-disk' && (
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="rounded-2xl">
             <TriangleAlert />
             <AlertTitle>Low disk space</AlertTitle>
             <AlertDescription className="text-destructive">
@@ -248,8 +348,36 @@ export function App() {
             </AlertDescription>
           </Alert>
         )}
+        {session.micError && (
+          <Alert className="rounded-2xl">
+            <MicOff />
+            <AlertTitle>Microphone not recorded</AlertTitle>
+            <AlertDescription>
+              <p>
+                {session.micError === 'blocked'
+                  ? 'The recorder is not allowed to use the microphone yet.'
+                  : 'The microphone could not be opened.'}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  chrome.windows.create({
+                    url: chrome.runtime.getURL('permissions.html'),
+                    type: 'popup',
+                    width: 440,
+                    height: 360,
+                    focused: true,
+                  })
+                }
+              >
+                Allow microphone
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         {session.noSystemAudio && (
-          <Alert>
+          <Alert className="rounded-2xl">
             <Info />
             <AlertTitle>No system audio</AlertTitle>
             <AlertDescription>
@@ -257,145 +385,184 @@ export function App() {
             </AlertDescription>
           </Alert>
         )}
-        <div className="flex gap-2">
-          <Button variant="ghost" className="flex-1" onClick={act(paused ? 'resume' : 'pause')}>
-            {paused ? <Play /> : <Pause />}
-            {paused ? 'Resume' : 'Pause'}
-          </Button>
-          <Button variant="destructive" className="flex-1" onClick={act('stop')}>
-            <Square />
-            Stop
-          </Button>
-        </div>
       </main>
     );
   }
 
   const starting = busy || session?.status === 'starting';
+  const micOn = micIsKnown && micId !== '';
+  const TABS: { value: Mode; label: string; icon: typeof Monitor }[] = [
+    { value: 'screen', label: 'Screen', icon: Monitor },
+    { value: 'tab', label: 'Tab', icon: AppWindow },
+  ];
   return (
-    <main className="flex w-full max-w-80 flex-col gap-4 p-4">
+    <main className="bg-background flex w-full max-w-[340px] flex-col">
       <LiveRegion message={announce} />
-      <header className="flex items-center justify-between">
-        <h1 className="text-sm font-semibold">Screeno</h1>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={openRecordingPage}>
-            Recordings
-          </Button>
+
+      {/* Top: Record / Your videos pill switch */}
+      <header className="relative flex items-center justify-center px-4 pt-4 pb-3">
+        <div className="bg-muted flex rounded-full p-1" role="tablist" aria-label="Screeno">
+          {(
+            [
+              ['record', 'Record', Video],
+              ['videos', 'Your videos', LayoutGrid],
+            ] as const
+          ).map(([value, label, Icon]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={view === value}
+              onClick={() => setView(value)}
+              className={`focus-visible:ring-ring/50 flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium outline-none focus-visible:ring-[3px] ${
+                view === value
+                  ? 'bg-background text-foreground shadow-sm'
+                  : 'text-foreground/70 hover:text-foreground'
+              }`}
+            >
+              <Icon className="size-4" />
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="absolute top-3 right-2">
           <CloseButton />
         </div>
       </header>
 
-      <div className="flex flex-col gap-2">
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          spacing={2}
-          className="grid w-full grid-cols-2"
-          value={mode}
-          onValueChange={(v) => v && setMode(v as Mode)}
-          aria-label="Record"
-        >
-          <ToggleGroupItem value="tab" className="h-auto w-full flex-col gap-1 py-3">
-            <AppWindow className="size-5" />
-            Tab
-          </ToggleGroupItem>
-          <ToggleGroupItem value="screen" className="h-auto w-full flex-col gap-1 py-3">
-            <Monitor className="size-5" />
-            Screen
-          </ToggleGroupItem>
-        </ToggleGroup>
-        <p className="text-muted-foreground truncate text-center text-xs">
-          {mode === 'tab' ? tab?.title || 'This tab' : 'Choose screen'}
-        </p>
-      </div>
+      {view === 'videos' ? (
+        <VideosView onOpenAll={openRecordingPage} />
+      ) : (
+        <>
+          {/* Mode tabs: icon over label, underline on the active one */}
+          <div role="tablist" aria-label="Record" className="grid grid-cols-2 border-b">
+            {TABS.map(({ value, label, icon: Icon }) => {
+              const active = mode === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setMode(value)}
+                  className={`focus-visible:ring-ring/50 -mb-px flex flex-col items-center gap-1 border-b-2 py-3 text-sm font-medium outline-none focus-visible:ring-[3px] ${
+                    active
+                      ? 'border-foreground text-foreground'
+                      : 'text-muted-foreground hover:text-foreground border-transparent'
+                  }`}
+                >
+                  <Icon className="size-5" />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
 
-      <div className="flex items-center gap-3 rounded-lg border p-3">
-        {micIsKnown && micId ? (
-          <Mic aria-hidden className="text-muted-foreground size-4 shrink-0" />
-        ) : (
-          <MicOff aria-hidden className="text-muted-foreground size-4 shrink-0" />
-        )}
-        <Label htmlFor="mic" className="sr-only">
-          Microphone
-        </Label>
-        <Select
-          value={micIsKnown && micId ? micId : NONE}
-          onValueChange={(v) => {
-            if (v === ALLOW) void allowMicrophone();
-            else setMicId(v === NONE ? '' : v);
-          }}
-        >
-          <SelectTrigger id="mic" className="w-full min-w-0" aria-label="Microphone">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NONE}>No microphone</SelectItem>
-            {mics.map((m) => (
-              <SelectItem key={m.id} value={m.id}>
-                {m.label}
-              </SelectItem>
-            ))}
-            {!labelled && <SelectItem value={ALLOW}>Allow microphone access</SelectItem>}
-          </SelectContent>
-        </Select>
-      </div>
+          <div className="bg-muted/40 flex flex-col gap-3 p-4">
+            <p className="text-muted-foreground truncate text-center text-xs">
+              {mode === 'tab' ? tab?.title || 'This tab' : 'You choose the screen when you start'}
+            </p>
 
-      {micError && (
-        <Alert variant="destructive">
-          <TriangleAlert />
-          <AlertTitle>Microphone not allowed</AlertTitle>
-          <AlertDescription className="text-destructive">
-            <p>{micError}</p>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {cannotCapture && (
-        <Alert>
-          <TriangleAlert />
-          <AlertTitle>This page cannot be captured</AlertTitle>
-          <AlertDescription>
-            <p>Browser pages and web stores block tab capture. Record the screen instead.</p>
-            <Button size="sm" variant="outline" onClick={() => setMode('screen')}>
-              Switch to Screen
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {failure && (
-        <Alert variant="destructive">
-          <TriangleAlert />
-          <AlertTitle>Recording did not start</AlertTitle>
-          <AlertDescription className="text-destructive">
-            <p>{failure.error}</p>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {heldAlert}
-
-      <div className="flex flex-col gap-2">
-        <p className="text-muted-foreground text-xs">
-          1080p - about {GB_PER_HOUR_ESTIMATE} GB per hour
-        </p>
-        <div className="flex items-center gap-3">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="lg"
-                className="flex-1"
-                disabled={starting || cannotCapture}
-                onClick={start}
+            {/* Microphone row */}
+            <div className="bg-card flex items-center gap-2 rounded-2xl border px-3 shadow-sm">
+              {micOn ? (
+                <Mic aria-hidden className="size-4 shrink-0 text-emerald-600" />
+              ) : (
+                <MicOff aria-hidden className="text-muted-foreground size-4 shrink-0" />
+              )}
+              <Label htmlFor="mic" className="sr-only">
+                Microphone
+              </Label>
+              <Select
+                value={micOn ? micId : NONE}
+                onValueChange={(v) => {
+                  if (v === ALLOW) void allowMicrophone();
+                  else setMicId(v === NONE ? '' : v);
+                }}
               >
-                {starting && mode === 'screen' ? 'Choose a screen' : 'Start recording'}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Hotkey {shortcut} starts and stops a tab recording</TooltipContent>
-          </Tooltip>
-          <span className="text-muted-foreground text-xs">{shortcut}</span>
-        </div>
-      </div>
+                <SelectTrigger
+                  id="mic"
+                  aria-label="Microphone"
+                  className="h-11 w-full min-w-0 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 [&>svg]:hidden"
+                >
+                  <SelectValue />
+                  <ChevronDown aria-hidden className="text-muted-foreground ml-auto size-4" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>No microphone</SelectItem>
+                  {mics.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.label}
+                    </SelectItem>
+                  ))}
+                  {!labelled && <SelectItem value={ALLOW}>Allow microphone access</SelectItem>}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {micError && (
+              <Alert variant="destructive" className="rounded-2xl">
+                <TriangleAlert />
+                <AlertTitle>Microphone not allowed</AlertTitle>
+                <AlertDescription className="text-destructive">
+                  <p>{micError}</p>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {cannotCapture && (
+              <Alert className="rounded-2xl">
+                <TriangleAlert />
+                <AlertTitle>This page cannot be captured</AlertTitle>
+                <AlertDescription>
+                  <p>Browser pages and web stores block tab capture. Record the screen instead.</p>
+                  <Button size="sm" variant="outline" onClick={() => setMode('screen')}>
+                    Switch to Screen
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {failure && (
+              <Alert variant="destructive" className="rounded-2xl">
+                <TriangleAlert />
+                <AlertTitle>Recording did not start</AlertTitle>
+                <AlertDescription className="text-destructive">
+                  <p>{failure.error}</p>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {heldAlert}
+
+            <p className="text-muted-foreground text-center text-xs">
+              1080p - about {GB_PER_HOUR_ESTIMATE} GB per hour
+            </p>
+          </div>
+
+          {/* Footer: full-width pill with the hotkey on the right */}
+          <div className="p-4 pt-0">
+            <div className="bg-muted/40 -mx-4 h-0 border-t" aria-hidden />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  className="relative mt-4 h-12 w-full justify-center rounded-full text-base"
+                  disabled={starting || cannotCapture}
+                  onClick={start}
+                >
+                  <span>
+                    {starting && mode === 'screen' ? 'Choose a screen' : 'Start recording'}
+                  </span>
+                  <span className="text-primary-foreground/70 absolute right-5 text-xs font-normal">
+                    {shortcut}
+                  </span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Hotkey {shortcut} starts and stops a tab recording</TooltipContent>
+            </Tooltip>
+          </div>
+        </>
+      )}
     </main>
   );
 }

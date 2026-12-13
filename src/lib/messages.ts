@@ -46,6 +46,8 @@ export interface RecorderStartInfo {
   mimeType?: string;
   /** Whether system audio is part of the recording. */
   audio?: boolean;
+  /** The microphone could not be opened, so it is not in the recording. */
+  micFailed?: string;
 }
 
 export interface RecorderApi {
