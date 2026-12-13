@@ -67,7 +67,7 @@ listenRecorder({
     let camFailed: string | undefined;
     if (m.mode !== 'camera' && m.cameraDeviceId) {
       try {
-        bubble = await openCamera(m.cameraDeviceId, spec);
+        bubble = await openCamera(m.cameraDeviceId, { width: 640, height: 480 });
       } catch (e) {
         const err = e as DOMException;
         camFailed = err.name === 'NotAllowedError' ? 'blocked' : err.name;
