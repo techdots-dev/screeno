@@ -1,0 +1,9 @@
+node_modules
+.output
+.wxt
+.wxt-*
+dist
+test-results
+playwright-report
+*.log
+.DS_Store
