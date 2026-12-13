@@ -128,7 +128,14 @@ function VideosView({ onOpenAll }: { onOpenAll: () => void }) {
                 className="bg-card flex items-center gap-2 rounded-2xl border py-2 pr-1 pl-3 shadow-sm"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{h.name}</p>
+                  <p className="truncate text-sm font-medium" title={h.name}>
+                    {new Date(h.createdAt).toLocaleString([], {
+                      month: 'short',
+                      day: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}
+                  </p>
                   <p className="text-muted-foreground truncate text-xs">
                     {formatElapsed(h.durationMs)} - {formatBytes(h.bytes)}
                   </p>
@@ -309,14 +316,16 @@ export function App() {
           >
             <Square className="fill-current" />
           </Button>
-          <span
-            aria-hidden
-            className={`bg-destructive size-2.5 rounded-full ${paused ? 'opacity-40' : 'motion-safe:animate-pulse'}`}
-          />
           <span className="text-lg font-semibold tabular-nums">
             {formatElapsed(session.elapsedMs)}
           </span>
-          <Badge variant={paused ? 'secondary' : 'destructive'} className="ml-auto">
+          <Badge variant={paused ? 'secondary' : 'destructive'} className="ml-auto gap-1.5">
+            {!paused && (
+              <span
+                aria-hidden
+                className="size-1.5 rounded-full bg-current motion-safe:animate-pulse"
+              />
+            )}
             {paused ? 'Paused' : 'Recording'}
           </Badge>
           <Button
@@ -329,16 +338,6 @@ export function App() {
             {paused ? <Play /> : <Pause />}
           </Button>
         </div>
-        <dl className="bg-muted/50 text-muted-foreground grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-2xl border p-3 text-sm">
-          <dt>Size on disk</dt>
-          <dd className="text-foreground text-right">{formatBytes(session.bytes)}</dd>
-          <dt>Source</dt>
-          <dd className="text-foreground text-right">
-            {session.mode === 'tab' ? 'Tab' : 'Screen'}
-          </dd>
-          <dt>Microphone</dt>
-          <dd className="text-foreground text-right">{session.micOn ? 'On' : 'Off'}</dd>
-        </dl>
         {session.warning === 'low-disk' && (
           <Alert variant="destructive" className="rounded-2xl">
             <TriangleAlert />
@@ -400,7 +399,7 @@ export function App() {
       <LiveRegion message={announce} />
 
       {/* Top: Record / Your videos pill switch */}
-      <header className="relative flex items-center justify-center px-4 pt-4 pb-3">
+      <header className="relative flex items-center justify-center px-4 pt-3 pb-3">
         <div className="bg-muted flex rounded-full p-1" role="tablist" aria-label="Screeno">
           {(
             [
@@ -459,8 +458,13 @@ export function App() {
           </div>
 
           <div className="bg-muted/40 flex flex-col gap-3 p-4">
-            <p className="text-muted-foreground truncate text-center text-xs">
-              {mode === 'tab' ? tab?.title || 'This tab' : 'You choose the screen when you start'}
+            <p
+              className="text-muted-foreground truncate text-center text-xs"
+              title={mode === 'tab' ? tab?.title : undefined}
+            >
+              {mode === 'tab'
+                ? `Recording this tab: ${tab?.title || 'current page'}`
+                : 'You choose a screen or window when you start'}
             </p>
 
             {/* Microphone row */}
@@ -483,7 +487,7 @@ export function App() {
                 <SelectTrigger
                   id="mic"
                   aria-label="Microphone"
-                  className="h-11 w-full min-w-0 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 [&>svg]:hidden"
+                  className="h-11 w-full min-w-0 border-0 bg-transparent px-0 shadow-none hover:bg-transparent focus-visible:ring-0 dark:bg-transparent dark:hover:bg-transparent [&>svg]:hidden"
                 >
                   <SelectValue />
                   <ChevronDown aria-hidden className="text-muted-foreground ml-auto size-4" />
