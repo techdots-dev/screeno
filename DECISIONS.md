@@ -15,3 +15,4 @@
 - The tooltip with the hotkey hint is on the Start button. The shortcut text comes from `chrome.commands.getAll`, so a rebound key shows correctly.
 - Error badge "!" stays on the toolbar while a recording needs attention, not only on a start error.
 - The "Saved" popup state from the spec lives on the recording page, which shows "Saved to Downloads" with Show in folder. The popup is not open when saving finishes, so it has no saved state. "Record again" is the popup's Start button.
+- Free-space checks removed (supersedes the earlier estimate-based proxy): `navigator.storage.estimate()` is not free disk and can report a small quota, which wrongly showed a 2 GB warning and could stop recordings. Low disk is now detected from real errors only: a writer failure stops and saves the recording, and a `FILE_NO_SPACE` download error marks it "not enough space" and keeps the copy.

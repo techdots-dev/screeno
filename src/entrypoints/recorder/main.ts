@@ -3,14 +3,12 @@ import { listenRecorder, sendToBackground } from '@/lib/messages';
 import { RecorderCore } from '@/lib/recorder-core';
 import { openCapture, openMicrophone } from '@/lib/capture';
 import { describeCaptureError } from '@/lib/capturable';
-import { LOW_DISK_STOP_BYTES, LOW_DISK_WARN_BYTES, pickMimeType } from '@/lib/format';
-import { freeSpaceBytes, getFileByName } from '@/lib/opfs';
+import { pickMimeType } from '@/lib/format';
+import { getFileByName } from '@/lib/opfs';
 
 let core: RecorderCore | null = null;
 let currentId = '';
 let timer: ReturnType<typeof setInterval> | null = null;
-let ticks = 0;
-let warned = false;
 let ended = false;
 const urls = new Map<string, string>();
 
@@ -20,22 +18,10 @@ function end(reason: 'source-ended' | 'low-disk' | 'write-error') {
   void sendToBackground('recorder-ended', { id: currentId, reason });
 }
 
-async function checkDisk() {
-  const free = await freeSpaceBytes();
-  if (free < LOW_DISK_STOP_BYTES) return end('low-disk');
-  const low = free < LOW_DISK_WARN_BYTES;
-  if (low !== warned) {
-    warned = low;
-    void sendToBackground('recorder-warning', { id: currentId, warning: low ? 'low-disk' : null });
-  }
-}
-
 function startTicking() {
-  ticks = 0;
   timer = setInterval(() => {
     if (!core) return;
     void sendToBackground('tick', { id: currentId, elapsedMs: core.elapsedMs, bytes: core.bytes });
-    if (++ticks % 10 === 1) void checkDisk();
   }, 1000);
 }
 
@@ -61,7 +47,6 @@ listenRecorder({
     }
     currentId = m.id;
     ended = false;
-    warned = false;
     core = new RecorderCore({
       fileName: `${m.id}.${ext}`,
       mimeType,

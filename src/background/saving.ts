@@ -1,5 +1,5 @@
 import { sendToRecorder } from '@/lib/messages';
-import { deleteFileByName, freeSpaceBytes, getFileByName, listFileNames } from '@/lib/opfs';
+import { deleteFileByName, getFileByName, listFileNames } from '@/lib/opfs';
 import {
   addRecording,
   getRecording,
@@ -32,13 +32,6 @@ export async function saveRecording(id: string): Promise<{ ok: boolean; error?: 
     await updateRecording(id, { status: 'failed', error: 'The recording file is missing.' });
     await refreshIcon();
     return { ok: false, error: 'The recording file is missing.' };
-  }
-  // The file briefly exists twice, so free space must cover its size.
-  const free = await freeSpaceBytes();
-  if (free < file.size) {
-    await updateRecording(id, { status: 'no-space', neededBytes: file.size, bytes: file.size });
-    await refreshIcon();
-    return { ok: false, error: 'Not enough free space.' };
   }
   try {
     await ensureOffscreen();
@@ -87,10 +80,18 @@ export async function onDownloadChanged(d: chrome.downloads.DownloadDelta) {
     await updateRecording(meta.id, { status: 'saved', error: undefined });
   } else {
     const code = d.error?.current ?? '';
-    await updateRecording(meta.id, {
-      status: 'failed',
-      error: DOWNLOAD_ERRORS[code] ?? 'The download failed.',
-    });
+    if (code === 'FILE_NO_SPACE') {
+      // No free-space API exists for extensions, so the browser's own error is the signal.
+      await updateRecording(meta.id, {
+        status: 'no-space',
+        neededBytes: meta.bytes,
+        error: undefined,
+      });
+    } else
+      await updateRecording(meta.id, {
+        status: 'failed',
+        error: DOWNLOAD_ERRORS[code] ?? 'The download failed.',
+      });
   }
   await revokeUrl(privateFileName(meta));
   await cleanupSaved();
