@@ -28,12 +28,33 @@ function startTicking() {
 listenRecorder({
   'rec-start': async (m) => {
     const { mimeType, ext } = pickMimeType((t) => MediaRecorder.isTypeSupported(t));
-    let capture: MediaStream;
+    let capture: MediaStream | null = null;
+    let audioDropped = false;
+    const source = m.mode === 'tab' ? 'tab' : 'desktop';
     try {
-      capture = await openCapture(m.mode === 'tab' ? 'tab' : 'desktop', m.streamId, m.withAudio);
-    } catch (e) {
-      const d = describeCaptureError((e as DOMException).name, m.mode);
-      return { ok: false, error: d.error, errorKind: d.kind };
+      capture = await openCapture(source, m.streamId, m.withAudio);
+    } catch (first) {
+      // System audio is not always available (for example on macOS). Retry with video only,
+      // but only when the stream ID has not been used up. Stream IDs are single use, so this
+      // retry can fail too, and then the first error is reported.
+      let second: unknown = null;
+      if (m.mode === 'screen' && m.withAudio) {
+        try {
+          capture = await openCapture(source, m.streamId, false);
+          audioDropped = true;
+        } catch (e) {
+          second = e;
+        }
+      }
+      if (!capture) {
+        const e = (second ?? first) as DOMException;
+        const d = describeCaptureError(e.name, m.mode);
+        return {
+          ok: false,
+          error: `${d.error} (${e.name}: ${e.message})`,
+          errorKind: d.kind,
+        };
+      }
     }
     let mic: MediaStream | null = null;
     if (m.micDeviceId) {
@@ -64,7 +85,7 @@ listenRecorder({
       return { ok: false, error: `Recording could not start: ${String(e)}`, errorKind: 'other' };
     }
     startTicking();
-    return { ok: true, ext, mimeType };
+    return { ok: true, ext, mimeType, audio: m.withAudio && !audioDropped };
   },
   'rec-stop': async () => {
     if (timer) clearInterval(timer);

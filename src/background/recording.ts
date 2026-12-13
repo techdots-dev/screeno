@@ -105,7 +105,12 @@ export async function startRecording(
     bytes: 0,
     status: 'recording',
   });
-  await setSession({ ...session, ext: info.ext, status: 'recording' });
+  await setSession({
+    ...session,
+    ext: info.ext,
+    status: 'recording',
+    noSystemAudio: req.mode === 'screen' && !info.audio,
+  });
   await showRecording(0, false);
   return { ok: true };
 }

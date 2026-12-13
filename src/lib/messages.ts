@@ -44,6 +44,8 @@ export interface RecorderStartInfo {
   errorKind?: StartResult['errorKind'];
   ext?: 'mp4' | 'webm';
   mimeType?: string;
+  /** Whether system audio is part of the recording. */
+  audio?: boolean;
 }
 
 export interface RecorderApi {
