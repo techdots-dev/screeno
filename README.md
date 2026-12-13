@@ -10,8 +10,9 @@ Everything stays on your computer: no account, no uploads, no analytics, no remo
 
 You need Chrome or Brave, version 117 or newer.
 
-1. **Download** the extension: [screeno-chrome.zip](https://github.com/techdots-dev/screeno/raw/main/releases/screeno-chrome.zip).
-   (Or open the `releases` folder in this repository and download `screeno-chrome.zip`.)
+1. **Download** the latest version from the [Releases page](https://github.com/techdots-dev/screeno/releases/latest):
+   under **Assets**, get `screeno-chrome.zip`. Every version is listed there with what changed.
+   (A copy of the current build is also in the `releases` folder of this repository.)
 2. **Unzip** it. You get a folder with `manifest.json` inside. Keep that folder somewhere permanent, because the
    browser loads the extension from it. Do not delete it afterwards.
 3. Open the extensions page:
@@ -132,6 +133,7 @@ npm install
 npm run dev        # builds .output/chrome-mv3-dev and rebuilds on every save
 npm run build      # production build in .output/chrome-mv3
 npm run release    # builds the zip and copies it to releases/screeno-chrome.zip
+npm run zip        # just the zip, in .output
 npm run typecheck && npm run lint && npm run format:check
 npm run test:e2e   # Playwright end-to-end tests, needs `npx playwright install chromium` and a prior build
 ```
@@ -139,7 +141,7 @@ npm run test:e2e   # Playwright end-to-end tests, needs `npx playwright install 
 Load `.output/chrome-mv3` (or `.output/chrome-mv3-dev` while developing, which reloads itself) with Load unpacked as
 above. pnpm works too. Built with WXT, React, Tailwind and shadcn/ui, in TypeScript.
 
-Design notes are in `DECISIONS.md`, the capture spike in `SPIKE.md`, and the camera feature spec in `SPEC-camera.md`.
+To publish a new version, see `RELEASING.md`. Design notes are in `DECISIONS.md`, the capture spike in `SPIKE.md`, and the camera feature spec in `SPEC-camera.md`.
 
 ## Tests
 
