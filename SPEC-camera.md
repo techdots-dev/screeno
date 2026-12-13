@@ -1,6 +1,6 @@
 # Screeno: camera, draggable panel and quality spec
 
-Status: implemented (camera bubble, Camera mode, draggable panel, quality). Needs real Brave verification, see section 9.
+Status: implemented. Tests are end to end only. Needs real Brave verification, see section 9.
 This extends the original build spec. It replaces the "no webcam bubble" non-goal.
 
 ## 1. Goals
@@ -19,11 +19,11 @@ This extends the original build spec. It replaces the "no webcam bubble" non-goa
 
 ## 3. Modes and camera behaviour
 
-| Mode | Source | Camera selected | Camera not selected |
-|---|---|---|---|
-| Tab | the current tab | round camera on the page, recorded because it is on the tab | tab only |
-| Screen | picker: screen, window or tab | round camera on the page, recorded only while it is visible in what you share | screen only |
-| Camera | the camera, full frame | n/a | start is blocked until a camera is chosen |
+| Mode   | Source                        | Camera selected                                                               | Camera not selected                       |
+| ------ | ----------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------- |
+| Tab    | the current tab               | round camera on the page, recorded because it is on the tab                   | tab only                                  |
+| Screen | picker: screen, window or tab | round camera on the page, recorded only while it is visible in what you share | screen only                               |
+| Camera | the camera, full frame        | n/a                                                                           | start is blocked until a camera is chosen |
 
 - CAM-1: the Camera tab and a "Camera" row (Select) exist next to the Microphone row. Options: "No camera", each camera by label, and "Allow camera access" while no camera has a label.
 - CAM-2: the chosen camera is stored as `cameraDeviceId` ('' means none) and remembered.
@@ -59,12 +59,12 @@ One row: grip, then a centred pill with Record, Your videos and a Settings icon,
 
 ## 7. Quality setting (Settings tab)
 
-| Quality | Size | Frame rate | Video bitrate | About per hour |
-|---|---|---|---|---|
-| 720p | 1280x720 | 30 | 4 Mbps | 1.9 GB |
-| 1080p (default) | 1920x1080 | 30 | 8 Mbps | 3.7 GB |
-| 1440p | 2560x1440 | 30 | 16 Mbps | 7.3 GB |
-| 4K | 3840x2160 | 30 | 32 Mbps | 14.4 GB |
+| Quality         | Size      | Frame rate | Video bitrate | About per hour |
+| --------------- | --------- | ---------- | ------------- | -------------- |
+| 720p            | 1280x720  | 30         | 4 Mbps        | 1.9 GB         |
+| 1080p (default) | 1920x1080 | 30         | 8 Mbps        | 3.7 GB         |
+| 1440p           | 2560x1440 | 30         | 16 Mbps       | 7.3 GB         |
+| 4K              | 3840x2160 | 30         | 32 Mbps       | 14.5 GB        |
 
 - Q-1: one Select, "Video quality", in the Settings tab. It applies to Tab, Screen and Camera modes. The Record view shows the chosen quality and its hourly size.
 - Q-2: stored as `quality`, read when a recording starts. Changing it during a recording affects the next one.
@@ -93,11 +93,17 @@ One row: grip, then a centred pill with Record, Your videos and a Settings icon,
 9. Block the camera in site settings: the Camera row explains it, Tab recording still works.
 10. Open the panel on a chrome:// page: it falls back to the popup and recording still starts.
 
-## 10. Automated checks
+## 10. Automated checks (end to end only)
 
-- Unit: `gbPerHour`, quality table is 16:9 with rising bitrates, `fitRect` per size, `pickMimeType` level fallback.
-- E2E (Chromium): header has no overlap, Settings tab changes the stored quality, the camera row lists "No camera", the camera page loads and stays under the web accessible resources.
-- Not automatable: real camera, tab or screen capture, dragging over a real page. These are the manual checks above.
+All automated checks are Playwright end-to-end tests that load the built extension in Chromium. There are no unit tests for this feature. They live in `tests/e2e/camera.spec.ts` and the existing specs:
+
+1. The Camera tab and the Camera row exist, the row shows "No camera", and Start recording is enabled without a camera.
+2. The Settings tab: choose 4K, the stored `quality` becomes `4k`, and the Record view shows "4K (Ultra HD) - about 14.5 GB per hour".
+3. Header layout at 300 px: Record, Your videos and Settings do not overlap, "Your videos" stays on one line, nothing is cut off.
+4. `camera.html` is served by the built extension, with its video and Hide camera button.
+5. Existing specs keep passing: panel in light and dark, axe checks with no serious issues, keyboard tab order reaches every control, no external network requests.
+
+Not automatable, so manual only (section 9): a real camera, tab or screen capture, dragging the bubble and the panel over a real page, recorded file size, smoothness.
 
 ## 11. Decisions and trade-offs
 
