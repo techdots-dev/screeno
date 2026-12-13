@@ -95,7 +95,7 @@ function CameraPreview({ deviceId }: { deviceId: string }) {
       muted
       playsInline
       aria-label="Camera preview"
-      className="mx-auto aspect-square size-24 rounded-full border-4 border-white object-cover shadow-sm [transform:scaleX(-1)]"
+      className="mx-auto aspect-square size-24 rounded-full border-4 border-white object-cover shadow-sm"
     />
   );
 }
