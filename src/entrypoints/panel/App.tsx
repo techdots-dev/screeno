@@ -531,6 +531,10 @@ export function App() {
               About {gbPerHour(quality)} GB per hour at 30 fps. Higher quality makes bigger files
               and needs more CPU. Sources smaller than the chosen size are not sharpened.
             </p>
+            <p className="text-muted-foreground text-xs">
+              <strong className="text-foreground font-medium">Tip:</strong> for the best, smoothest
+              results use up to 1080p. 1440p and 4K need a fast computer and can stutter.
+            </p>
           </div>
           <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
             <Label id="theme-label" className="text-sm font-medium">
