@@ -1,149 +1,214 @@
 # Screeno
 
-Record one browser tab or the whole screen, with audio, for as long as you want. Screeno writes to disk while it
-records and saves a 1080p, 30 fps file to your Downloads folder when you stop. Chrome and Brave, Manifest V3.
-Local only: no account, no uploads, no analytics, no remote code, no network calls.
+Record a browser tab, your screen, or just your camera, with sound, for as long as you like. Screeno writes to your
+disk while it records and saves the finished video to your Downloads folder when you stop. It works in **Chrome** and
+**Brave**.
 
-- Tab or Screen mode. Optional microphone, mixed into the same audio track.
-- Always 1920x1080 at 30 fps. Other shapes are scaled to fit with black bars, never stretched.
-- MP4 (H.264, AAC) when the browser supports it, otherwise WebM (VP9, Opus). 8 Mbps video, about 3.6 GB per hour.
-- No size or duration limit from the extension. Free disk space is the only limit.
-- Hotkey: Alt+Shift+R starts and stops a tab recording. Change it on the browser's extension shortcuts page.
+Everything stays on your computer: no account, no uploads, no analytics, no remote code, no network calls.
 
-## Develop
+## Install (no building needed)
+
+You need Chrome or Brave, version 117 or newer.
+
+1. **Download** the extension: [screeno-chrome.zip](https://github.com/techdots-dev/screeno/raw/main/releases/screeno-chrome.zip).
+   (Or open the `releases` folder in this repository and download `screeno-chrome.zip`.)
+2. **Unzip** it. You get a folder with `manifest.json` inside. Keep that folder somewhere permanent, because the
+   browser loads the extension from it. Do not delete it afterwards.
+3. Open the extensions page:
+   - Chrome: `chrome://extensions`
+   - Brave: `brave://extensions`
+4. Turn on **Developer mode** (top right).
+5. Click **Load unpacked** and choose the unzipped folder.
+6. Click the puzzle-piece icon in the toolbar and **pin** Screeno so its icon stays visible.
+
+To update later: download the new zip, unzip it over the old folder, then click the reload icon on Screeno's card.
+
+### One setting to change in Brave (and check in Chrome)
+
+So that finished videos save straight to Downloads without a "Save as" window, turn off **Ask where to save each file
+before downloading**:
+
+- Brave: `brave://settings/downloads`
+- Chrome: `chrome://settings/downloads`
+
+### macOS only: allow screen recording
+
+For Screen mode, open System Settings, Privacy and Security, Screen Recording, switch your browser on, then quit and
+reopen the browser. Without this, Screen mode fails (Tab and Camera modes are not affected).
+
+## How to use
+
+1. Click the Screeno icon. A panel opens on the page you are on.
+2. Pick what to record:
+   - **Tab** records the current tab, with its sound.
+   - **Screen** opens the browser's own picker, where you choose a screen, a window or a tab. Tick "Share audio" in
+     the picker if you want system sound (not offered on macOS).
+   - **Camera** records only your camera and microphone.
+3. Optional: choose a **Microphone** and a **Camera**. The first time, pick "Allow microphone access" or "Allow camera
+   access", and press Allow when the browser asks.
+4. Press **Start recording**. The panel closes and the toolbar icon turns red and counts the seconds.
+5. Press the **toolbar icon again to stop**. Your recording opens in a new tab (the recording page) and the file is saved
+   to your Downloads folder, named like `Screeno 2026-12-13 10.15.30.mp4`.
+
+**Keyboard:** `Alt+Shift+R` starts and stops a recording of the current tab (or the mode you chose, except Screen,
+which needs a click for the picker). Change it on `chrome://extensions/shortcuts` (or `brave://extensions/shortcuts`).
+
+### The round camera
+
+With a camera selected in Tab or Screen mode, a round live video appears on the page, like Screenity.
+
+- **Drag** it anywhere, before or during recording. It remembers where you put it.
+- Hover it for two controls: a **cross** turns the camera off, and a **grip** at the bottom right resizes it.
+- A small **flip** button turns mirroring on or off. It is mirrored by default, like Zoom.
+- It is part of the page, so it is in the recording when you record that tab or share the whole screen. It is **not**
+  in the video if you share a different window than the one it is on. It does not appear on browser pages such as
+  `chrome://` or the web store, and it stays on the tab where it was shown.
+
+### The panel
+
+- Drag the panel by the grip at the top left. It remembers its place.
+- **Record** tab: what you are about to record. **Your videos** tab: every recording made with Screeno, with Preview and
+  Show in folder. **Settings** (gear icon): video quality and appearance.
+- **Settings > Video quality:** 720p, 1080p (default), 1440p or 4K, always 30 fps. Higher quality means bigger files and
+  more CPU.
+
+  | Quality | Size      | Video bitrate | About per hour |
+  | ------- | --------- | ------------- | -------------- |
+  | 720p    | 1280x720  | 4 Mbps        | 1.9 GB         |
+  | 1080p   | 1920x1080 | 8 Mbps        | 3.7 GB         |
+  | 1440p   | 2560x1440 | 16 Mbps       | 7.3 GB         |
+  | 4K      | 3840x2160 | 32 Mbps       | 14.5 GB        |
+
+- **Settings > Appearance:** System, Light or Dark.
+
+### The recording page
+
+Opens after you stop, or from "Your videos" in the panel. It plays the video and lists everything Screeno recorded:
+Preview, Show in folder, Remove from the list, Delete the file, and Delete all. If a recording was interrupted (the
+browser closed or crashed), it is listed under **Needs attention** with **Recover and save**.
+
+## What it records
+
+- The video fits the shape of what you record, up to the chosen quality, with no black bars for a tall or narrow tab.
+  It is never stretched.
+- **MP4** (H.264 and AAC) when the browser supports it, otherwise **WebM** (VP9 and Opus).
+- Your microphone is mixed into the same audio track as the tab or system sound.
+- The file is written to disk every second while recording, so memory use stays flat and a crash loses at most a few
+  seconds. The extension sets no limit on length or size. Free disk space is the only limit.
+
+## Permissions
+
+Screeno asks for only what it uses. It has no access to any website's content and makes no network requests.
+
+| Permission       | Why                                                          |
+| ---------------- | ------------------------------------------------------------ |
+| tabCapture       | Record the tab you chose                                     |
+| offscreen        | Keep recording when the extension's background worker sleeps |
+| activeTab        | Work with the tab you opened Screeno on                      |
+| scripting        | Show the panel and the round camera on that page             |
+| storage          | Remember your choices and track recordings kept for you      |
+| unlimitedStorage | Write long recordings to disk without a quota                |
+| downloads        | Save the finished file to Downloads                          |
+
+## Troubleshooting
+
+| Problem                                           | What to do                                                                                                                    |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| A "Save as" window appears when I stop            | Turn off "Ask where to save each file before downloading" in the browser's download settings (see Install).                   |
+| Screen mode says it could not start (macOS)       | Give the browser Screen Recording permission in System Settings, then restart the browser.                                    |
+| The panel does not appear                         | It cannot open on browser pages (`chrome://`, the web store, new tab). On those pages the icon opens a small popup instead.   |
+| "Allow microphone" or "Allow camera" does nothing | The site settings may block it. Allow Camera and Microphone for Screeno in the browser's site settings, then try again.       |
+| The round camera is missing from my video         | You shared a different window than the one it is on, or you are on a browser page. Share the whole screen or record that tab. |
+| The video stutters with the camera on             | Lower the quality in Settings. 4K with a camera is the heaviest case.                                                         |
+| I closed the browser mid-recording                | Open the recording page: the recording is under Needs attention with Recover and save.                                        |
+| Old errors on the extensions page                 | Click Clear all. They can be left from an earlier version.                                                                    |
+
+## Build from source (optional)
+
+Only needed if you want to change the code or make your own zip.
 
 ```sh
 npm install
 npm run dev        # builds .output/chrome-mv3-dev and rebuilds on every save
 npm run build      # production build in .output/chrome-mv3
+npm run release    # builds the zip and copies it to releases/screeno-chrome.zip
 npm run typecheck && npm run lint && npm run format:check
-npm test           # Vitest unit tests
-npm run test:e2e   # Playwright, needs `npx playwright install chromium` and a prior build
+npm run test:e2e   # Playwright end-to-end tests, needs `npx playwright install chromium` and a prior build
 ```
 
-pnpm works too (`pnpm install`, same scripts). The repository was built with npm because pnpm was not installed.
+Load `.output/chrome-mv3` (or `.output/chrome-mv3-dev` while developing, which reloads itself) with Load unpacked as
+above. pnpm works too. Built with WXT, React, Tailwind and shadcn/ui, in TypeScript.
 
-## Load unpacked
+Design notes are in `DECISIONS.md`, the capture spike in `SPIKE.md`, and the camera feature spec in `SPEC-camera.md`.
 
-**Without reloading by hand:** run `npm run dev` and load `.output/chrome-mv3-dev` as the unpacked extension (once). The
-dev build reloads itself whenever you save a file. The production build in `.output/chrome-mv3` does not, so after
-`npm run build` click the reload icon on the extension card.
+## Tests
 
-**Chrome:** open `chrome://extensions`, turn on Developer mode, choose Load unpacked, select `.output/chrome-mv3`.
-Pin Screeno from the puzzle-piece menu so the toolbar icon is visible.
+End-to-end tests (`npm run test:e2e`) load the built extension in Chromium: the panel in light and dark, settings,
+the Camera tab, the recording page and list, Recover and save, crash recovery, Delete, no network requests, axe
+accessibility checks and keyboard order. `npm test` runs a few unit tests for formatting and the recordings index.
 
-**Brave:** open `brave://extensions`, turn on Developer mode, choose Load unpacked, select `.output/chrome-mv3`.
-Pin Screeno. In `brave://settings/downloads`, turn off "Ask where to save each file before downloading" so the
-save runs with no dialog. Chrome has the same switch in `chrome://settings/downloads`.
+Real tab and screen capture, a real camera and dragging over a real page cannot run in Playwright's Chromium, so they
+are checked by hand with the list below.
 
-Both need version 116 or newer. On macOS, give the browser Screen Recording permission in System Settings,
-Privacy and Security, then restart the browser, or Screen mode fails.
-
-## What is automated, what is manual
-
-Automated (`npm test`, `npm run test:e2e`): format, badge text, fit maths, URL checks, the recordings index; the
-popup in light and dark; the recording page and held list; Recover and save to Downloads and cleanup of the private
-copy; crash recovery after a service worker restart; Delete; no network requests from any page; axe on the popup,
-recording page and permissions page in both themes; keyboard order; no timer in the live region.
-
-Real tab and screen capture needs a real browser window and a user gesture. Playwright's Chromium rejects tab stream
-IDs even for a plain `getUserMedia` from an extension page, so these run by hand.
-
-## Manual checklist (Chrome, then repeat in Brave)
-
-Tick every box in both browsers.
+## Manual checklist (Chrome, then Brave)
 
 **Setup**
 
-- [ ] Load unpacked as above. The toolbar icon is the default grey ring. The popup opens in light and dark.
-- [ ] `chrome://extensions` shows exactly these permissions: tabCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. No site access.
+- [ ] Load unpacked as in Install. The toolbar icon is the grey ring.
+- [ ] `chrome://extensions` lists exactly these permissions: tabCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. No site access.
 
 **Tab mode**
 
-- [ ] Open any web page with a video playing. Click the Screeno icon: the panel opens inside the page. Tab, Start recording. The panel closes, the icon turns red, the badge counts 1, 2, 3.
+- [ ] On a page with a playing video, click the icon: the panel opens on the page. Start recording: the panel closes, the icon turns red, the badge counts.
 - [ ] The tab stays audible while recording.
-- [ ] Reopen the popup: red dot, elapsed time, size on disk growing, source Tab, microphone state.
-- [ ] Pause: icon stays red, badge shows an amber II, the counter is frozen, the popup says Paused. Resume continues.
-- [ ] Navigate the recorded tab to another site. Recording continues.
-- [ ] Stop: icon returns to default, badge clears, a new tab opens with the player. Seeking works. A progress bar shows, then "Saved to Downloads".
-- [ ] Show in folder opens the file in the file manager. The file name is `Screeno YYYY-MM-DD HH.mm.ss.mp4` and no dialog appeared.
-- [ ] `ffprobe "<file>"` reports 1920x1080 at about 30 fps, H.264 and AAC.
-- [ ] Close the recording page. The kept copy is deleted (it is not in the recording page held list).
-- [ ] Press Alt+Shift+R on a fresh tab: recording starts. Press again: it stops and saves.
-- [ ] Start recording, then close the recorded tab. The file still saves to Downloads.
-- [ ] On `chrome://extensions` or the Chrome Web Store the toolbar popup opens instead of the in-page panel and shows "This page cannot be captured", Start is disabled, Switch to Screen works.
-
-**Source size**
-
-- [ ] A small window (about 600x400), a very large window, and a 4K or retina screen each give a 1920x1080 file with black bars where needed. Resize the window during a recording: the file stays 1920x1080 and nothing is stretched.
+- [ ] Click the icon: the recording stops, the recording page opens, the file plays and seeking works, and "Saved to Downloads" appears with no dialog.
+- [ ] Show in folder opens the file. The name is `Screeno YYYY-MM-DD HH.mm.ss.mp4`.
+- [ ] A tall or narrow tab has no black bars above and below.
+- [ ] Close the recorded tab during a recording: the file still saves.
+- [ ] `Alt+Shift+R` starts and stops a recording.
+- [ ] On `chrome://extensions` the icon opens a popup that says the page cannot be captured, and Start is disabled.
 
 **Screen mode**
 
-- [ ] Choose Screen, Start recording: the browser's own picker opens over the page you are on, with no extra window. Cancel: nothing starts and no icon change.
-- [ ] Pick a screen: it records at 1920x1080. Click the browser's Stop sharing: the file saves to Downloads.
-- [ ] With "Share audio" ticked in the picker (Windows, or Linux), system audio is in the file. Where the browser offers no system audio (macOS), the popup says so.
-- [ ] Mac without Screen Recording permission: the popup alert names the System Settings steps.
-- [ ] Alt+Shift+R in Screen mode opens the popup instead of starting.
+- [ ] Start recording: the browser's picker opens over the page. Cancel: nothing starts.
+- [ ] Pick a screen, window or tab. Stop sharing from the browser bar: the file saves.
+- [ ] Mac without Screen Recording permission: the message names the System Settings steps.
 
 **Microphone**
 
-- [ ] Open the microphone list: No microphone plus your microphones. With no permission yet, "Allow microphone access" shows the browser's prompt on the page you are on, with no new tab, and the panel stays open. On a browser page (chrome://) a small window opens instead. Allow: the first microphone is selected. Block: the popup explains how to re-enable.
-- [ ] Choose a microphone, record a spoken sentence with tab audio playing: both are in the file. With None, the voice is absent.
-- [ ] Quit and reopen the browser: the mode and microphone choice are remembered.
+- [ ] With no permission, "Allow microphone access" shows the browser prompt on the page and the panel stays open.
+- [ ] A spoken sentence plus tab sound are both in the file. With "No microphone" the voice is absent.
+- [ ] Mode, microphone, camera, quality and appearance are remembered after restarting the browser.
 
-**Long recordings** (leave running, watch Task Manager for the Screeno offscreen page)
+**Camera**
 
-- [ ] 1 hour: one MP4, plays start to end, 1920x1080 at about 30 fps.
-- [ ] 3 hours: saves without a crash, the recorder's memory does not grow with time, the offscreen document is not closed.
-- [ ] A save of 5 GB or more completes with no dialog.
+- [ ] Select a camera in Tab mode: a round live video appears bottom left, mirrored. The flip button un-mirrors it.
+- [ ] Drag it, close the panel, reopen: it stays where you put it. Resize with the grip. The cross turns the camera off and the panel shows No camera.
+- [ ] Record while dragging the circle: the circle is in the video, once, with no panel in it.
+- [ ] Share the whole screen: the circle is in the video. Share another window: it is not.
+- [ ] Camera mode with no camera chosen: Start is blocked with a message. With one: the video is the camera, with the microphone.
+- [ ] Block the camera in site settings: the Camera row explains how to allow it, and Tab recording still works.
 
-**Crash and disk**
+**Panel**
 
-- [ ] Force-quit the browser mid-recording. After restart, open the recording page from the popup's Needs attention alert: the recording is listed as Interrupted with Play and Recover and save. The recovered file plays and is missing only the last few seconds (up to about one keyframe interval, around 3 s).
-- [ ] Fill the disk to under 2 GB free while recording: the popup shows Low disk space. Under 500 MB the recording stops and is saved or kept, never lost.
-- [ ] With less free space than the file size, the recording page says how much space is needed and keeps the copy.
-- [ ] Cancel the download in the browser's downloads page: the recording page says Save failed with Retry.
+- [ ] Drag the panel by its grip, close it, reopen: same place. It never appears in a recording.
+- [ ] Settings: 720p gives a 1280x720 file, 4K a 3840x2160 file. Appearance switches light, dark and system.
+- [ ] Your videos lists every recording, scrolls, and Preview opens it.
+
+**Long recordings** (watch Task Manager for the Screeno offscreen page)
+
+- [ ] 1 hour plays start to end. 3 hours saves without a crash and memory stays flat.
+
+**Crash**
+
+- [ ] Force-quit the browser mid-recording. After restart the recording page lists it under Needs attention, and Recover and save gives a file that plays and misses only the last few seconds.
+- [ ] Cancel the download in the browser's downloads page: the recording page shows Save failed with Retry.
 
 **Brave only**
 
-- [ ] If MP4 recording is not available, the file is WebM. Note it in SPIKE.md.
+- [ ] If MP4 recording is not available the file is WebM. Note it in SPIKE.md.
 
-## Store listing
+## Publishing notes
 
-**Name:** Screeno
-
-**Summary (132 characters max):** Record a tab or your screen with audio to a 1080p file. Writes to disk as you go, so there is no size limit.
-
-**Description**
-
-Screeno records one browser tab or your whole screen, with audio, for as long as you like.
-
-- Two clicks: open Screeno, press Start. Stop and the file lands in your Downloads folder, with no dialog.
-- Tab or Screen. Add your microphone if you want, mixed into the same audio track.
-- Always 1920x1080 at 30 fps. Other shapes get black bars, never stretching.
-- Writes to disk while recording. A crash or closed tab loses at most a few seconds, and Screeno offers to recover what is left.
-- No limit from the extension on length or file size. Free disk space is the only limit.
-- Plays the recording back right after you stop.
-- Private: no account, no uploads, no analytics, no remote code. Nothing leaves your computer.
-
-**Permissions, in plain words**
-
-| Permission       | Why                                                                  |
-| ---------------- | -------------------------------------------------------------------- |
-| tabCapture       | Record the tab you choose                                            |
-| desktopCapture   | Show the browser's screen picker                                     |
-| offscreen        | Keep recording when the extension's background worker sleeps         |
-| activeTab        | Record the tab you opened Screeno on                                 |
-| storage          | Remember your mode and microphone, and track recordings held for you |
-| unlimitedStorage | Write long recordings to disk without a storage quota                |
-| downloads        | Save the finished file to Downloads                                  |
-
-**Single purpose:** Record a browser tab or the screen to a video file.
-
-**Assets still needed before publishing:** final toolbar icon art (the generated ring is a placeholder), 1280x800 screenshots of the popup and the recording page, and a 440x280 promo tile.
-
-### Manual checks: camera and drag
-
-- Camera mode: pick a camera, record, stop; the saved file shows the camera full frame.
-- Screen or Tab with a camera selected: a round bubble appears bottom-left in the video.
-- Drag the panel by its grip, close it, reopen: it returns to the same spot.
+Name: Screeno. Single purpose: record a browser tab, the screen or the camera to a video file. Before a store release:
+final toolbar icon art (the generated ring is a placeholder), 1280x800 screenshots, and a 440x280 promo tile.

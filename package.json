@@ -14,7 +14,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare",
+    "release": "rm -f .output/*.zip && wxt zip && mkdir -p releases && cp .output/screeno-*-chrome.zip releases/screeno-chrome.zip"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.3",
