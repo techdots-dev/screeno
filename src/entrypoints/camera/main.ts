@@ -82,3 +82,17 @@ grip.addEventListener('pointerdown', (e) => {
   grip.addEventListener('pointerup', up);
   grip.addEventListener('pointercancel', up);
 });
+
+// Mirror like Zoom: you see yourself as in a mirror. On by default and remembered. What the
+// recording shows is what the circle shows, because the circle is part of the page.
+const flip = document.getElementById('flip') as HTMLButtonElement;
+function applyMirror(on: boolean) {
+  video.classList.toggle('mirror', on);
+  flip.setAttribute('aria-pressed', String(on));
+}
+void chrome.storage.local.get('mirrorCamera').then((r) => applyMirror(r.mirrorCamera !== false));
+flip.addEventListener('click', () => {
+  const on = !video.classList.contains('mirror');
+  applyMirror(on);
+  void chrome.storage.local.set({ mirrorCamera: on });
+});

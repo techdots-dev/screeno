@@ -22,6 +22,12 @@
       #drag:active {
         cursor: grabbing;
       }
+      video.mirror {
+        transform: scaleX(-1);
+      }
+      #flip[aria-pressed='true'] {
+        background: rgba(124, 139, 165, 0.35);
+      }
       video {
         width: 100%;
         height: 100%;
@@ -103,6 +109,24 @@
             stroke-linejoin="round"
             stroke-width="1.5"
             d="m10.5 3.5-7 7m0-7 7 7"
+          />
+        </svg>
+      </button>
+      <button
+        id="flip"
+        class="btn"
+        type="button"
+        aria-label="Mirror camera"
+        aria-pressed="true"
+        title="Mirror camera"
+      >
+        <svg width="14" height="14" fill="none" viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.5"
+            d="M8 2v12M5.5 4.5 2 12h3.5V4.5Zm5 0V12H14l-3.5-7.5Z"
           />
         </svg>
       </button>

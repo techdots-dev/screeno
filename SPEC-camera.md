@@ -29,7 +29,7 @@ This extends the original build spec. It replaces the "no webcam bubble" non-goa
 - CAM-2: the chosen camera is stored as `cameraDeviceId` ('' means none) and remembered.
 - CAM-3: if the stored camera is unplugged, fall back to the default camera instead of failing.
 - CAM-4: in Camera mode the camera fills the output frame (fit with black bars, never stretched), at the chosen quality. Microphone works as in other modes. No system audio.
-- CAM-5: the camera is never mirrored, in the preview, the bubble or the file.
+- CAM-5: like Zoom, the round camera on the page is mirrored by default so it feels like a mirror. A flip button in its hover pill turns mirroring off, and the choice is remembered (`mirrorCamera`). Camera mode records the camera as it is, not mirrored.
 
 ## 4. The round camera on the page (Screenity style)
 
