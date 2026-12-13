@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Screeno camera</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #111;
+        user-select: none;
+      }
+      #drag {
+        position: fixed;
+        inset: 0;
+        cursor: grab;
+        touch-action: none;
+      }
+      #drag:active {
+        cursor: grabbing;
+      }
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        pointer-events: none;
+      }
+      #close {
+        position: fixed;
+        top: 10%;
+        right: 10%;
+        width: 28px;
+        height: 28px;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.65);
+        color: #fff;
+        font:
+          16px/28px system-ui,
+          sans-serif;
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.15s;
+      }
+      body:hover #close,
+      #close:focus-visible {
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="drag"><video id="v" autoplay muted playsinline></video></div>
+    <button id="close" type="button" aria-label="Hide camera" title="Hide camera">×</button>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

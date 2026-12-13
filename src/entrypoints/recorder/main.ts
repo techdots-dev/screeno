@@ -3,8 +3,7 @@ import { listenRecorder, sendToBackground } from '@/lib/messages';
 import { RecorderCore } from '@/lib/recorder-core';
 import { openCamera, openCapture, openDisplay, openMicrophone } from '@/lib/capture';
 import { describeCaptureError } from '@/lib/capturable';
-import { getLocal } from '@/lib/storage';
-import { DEFAULT_BUBBLE_POS, DEFAULT_QUALITY, QUALITIES, pickMimeType } from '@/lib/format';
+import { DEFAULT_QUALITY, QUALITIES, pickMimeType } from '@/lib/format';
 import { getFileByName } from '@/lib/opfs';
 
 let core: RecorderCore | null = null;
@@ -62,23 +61,6 @@ listenRecorder({
         micFailed = err.name === 'NotAllowedError' ? 'blocked' : err.name;
       }
     }
-    // The camera bubble on a screen or tab recording is optional too.
-    let bubble: MediaStream | null = null;
-    let camFailed: string | undefined;
-    if (m.mode !== 'camera' && m.cameraDeviceId) {
-      try {
-        bubble = await openCamera(m.cameraDeviceId, { width: 640, height: 480 });
-      } catch (e) {
-        const err = e as DOMException;
-        camFailed = err.name === 'NotAllowedError' ? 'blocked' : err.name;
-      }
-    }
-    // The bubble position is set in the panel and follows changes while recording.
-    const bubblePos = { current: await getLocal('bubblePos') };
-    chrome.storage.onChanged.addListener((c, area) => {
-      const n = c.bubblePos?.newValue as typeof DEFAULT_BUBBLE_POS | undefined;
-      if (area === 'local' && n) bubblePos.current = n;
-    });
     currentId = m.id;
     ended = false;
     core = new RecorderCore({
@@ -86,9 +68,7 @@ listenRecorder({
       mimeType,
       monitorAudio: m.mode === 'tab',
       quality: m.quality,
-      bubblePos,
       micStream: mic,
-      cameraBubble: bubble,
       onSourceEnded: () => end('source-ended'),
       onError: () => end('write-error'),
     });
@@ -97,7 +77,6 @@ listenRecorder({
     } catch (e) {
       capture.getTracks().forEach((t) => t.stop());
       mic?.getTracks().forEach((t) => t.stop());
-      bubble?.getTracks().forEach((t) => t.stop());
       core = null;
       return { ok: false, error: `Recording could not start: ${String(e)}`, errorKind: 'other' };
     }
@@ -108,7 +87,6 @@ listenRecorder({
       mimeType,
       audio: capture.getAudioTracks().length > 0,
       micFailed,
-      camFailed,
     };
   },
   'rec-stop': async () => {

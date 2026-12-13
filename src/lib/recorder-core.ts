@@ -1,12 +1,5 @@
 import { DiskWriter } from './disk-writer';
-import {
-  AUDIO_BPS,
-  DEFAULT_BUBBLE_POS,
-  DEFAULT_QUALITY,
-  QUALITIES,
-  type BubblePos,
-  type Quality,
-} from './format';
+import { AUDIO_BPS, DEFAULT_QUALITY, QUALITIES, type Quality } from './format';
 import { fitVideoTrack, supportsFitVideo } from './fit-video';
 
 export interface RecorderCoreOptions {
@@ -16,11 +9,7 @@ export interface RecorderCoreOptions {
   /** Route captured audio to the speakers (Tab mode), because capture mutes the tab. */
   monitorAudio: boolean;
   quality?: Quality;
-  /** Where the camera bubble sits. Updated live while recording. */
-  bubblePos?: { current: BubblePos };
   micStream?: MediaStream | null;
-  /** Camera shown as a bubble on top of a screen or tab recording. */
-  cameraBubble?: MediaStream | null;
   onProgress?: (bytes: number) => void;
   onError?: (message: string) => void;
   /** Fires when the source ends by itself (Stop sharing, tab closed). */
@@ -69,12 +58,7 @@ export class RecorderCore {
     if (!srcVideo) throw new Error('No video track in the captured stream');
     let video = srcVideo;
     if (supportsFitVideo()) {
-      const fit = fitVideoTrack(
-        srcVideo,
-        this.o.cameraBubble?.getVideoTracks()[0],
-        QUALITIES[this.o.quality ?? DEFAULT_QUALITY],
-        this.o.bubblePos ?? { current: DEFAULT_BUBBLE_POS },
-      );
+      const fit = fitVideoTrack(srcVideo, QUALITIES[this.o.quality ?? DEFAULT_QUALITY]);
       video = fit.track;
       this.stopFit = fit.stop;
     }
@@ -93,11 +77,7 @@ export class RecorderCore {
     await this.ctx.resume();
 
     const out = new MediaStream([video, ...dest.stream.getAudioTracks()]);
-    this.tracks = [
-      ...source.getTracks(),
-      ...(this.o.micStream?.getTracks() ?? []),
-      ...(this.o.cameraBubble?.getTracks() ?? []),
-    ];
+    this.tracks = [...source.getTracks(), ...(this.o.micStream?.getTracks() ?? [])];
 
     this.recorder = new MediaRecorder(out, {
       mimeType: this.o.mimeType,

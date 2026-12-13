@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AppWindow,
   Camera,
@@ -64,112 +64,6 @@ function useDevices(kind: 'audioinput' | 'videoinput') {
     void refresh();
   }, [refresh]);
   return { devices, labelled, refresh };
-}
-
-/**
- * A miniature of the video frame with the camera circle in it. Drag the circle (or use the arrow
- * keys) to choose where it sits in the recording, before or during recording. The position is
- * stored and the recorder follows it live. It is not an in-page bubble, so it is never captured
- * twice and it works when you share another window or the whole screen.
- */
-function BubblePlacer({ deviceId, live = true }: { deviceId: string; live?: boolean }) {
-  const [pos, setPos] = useSetting('bubblePos');
-  const box = useRef<HTMLDivElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
-  const D = 280 / 1920; // circle diameter as a share of the frame width
-
-  useEffect(() => {
-    // While recording, the recorder already holds the camera. A second stream would add load.
-    if (!live) return;
-    let stream: MediaStream | null = null;
-    let gone = false;
-    navigator.mediaDevices
-      .getUserMedia({ video: { deviceId: { exact: deviceId }, width: 320 } })
-      .then((s) => {
-        if (gone) s.getTracks().forEach((t) => t.stop());
-        else {
-          stream = s;
-          if (video.current) video.current.srcObject = s;
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      gone = true;
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-  }, [deviceId, live]);
-
-  const put = (x: number, y: number) => {
-    const half = D / 2;
-    void setPos({
-      x: Math.min(1 - half, Math.max(half, x)),
-      y: Math.min(1 - half * (16 / 9), Math.max(half * (16 / 9), y)),
-    });
-  };
-  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const el = e.currentTarget;
-    el.setPointerCapture(e.pointerId);
-    const move = (m: PointerEvent) => {
-      const r = box.current?.getBoundingClientRect();
-      if (r) put((m.clientX - r.left) / r.width, (m.clientY - r.top) / r.height);
-    };
-    const up = () => {
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', up);
-    };
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
-  };
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const step = 0.03;
-    const d = {
-      ArrowLeft: [-step, 0],
-      ArrowRight: [step, 0],
-      ArrowUp: [0, -step],
-      ArrowDown: [0, step],
-    }[e.key];
-    if (!d) return;
-    e.preventDefault();
-    put(pos.x + d[0]!, pos.y + d[1]!);
-  };
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div
-        ref={box}
-        className="bg-muted relative aspect-video w-full overflow-hidden rounded-xl border"
-      >
-        <button
-          type="button"
-          aria-label="Camera circle position. Drag, or use the arrow keys."
-          title="Drag to place the camera circle"
-          onPointerDown={onPointerDown}
-          onKeyDown={onKeyDown}
-          style={{
-            left: `${pos.x * 100}%`,
-            top: `${pos.y * 100}%`,
-            width: `${D * 100}%`,
-            aspectRatio: '1',
-          }}
-          className="focus-visible:ring-ring absolute -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none overflow-hidden rounded-full border-2 border-white bg-neutral-400 shadow-md outline-none focus-visible:ring-[3px] active:cursor-grabbing"
-        >
-          <video
-            ref={video}
-            autoPlay
-            muted
-            playsInline
-            aria-hidden
-            className="pointer-events-none size-full object-cover"
-          />
-        </button>
-      </div>
-      <p className="text-muted-foreground text-center text-xs">
-        Drag the circle to place it in the video
-      </p>
-    </div>
-  );
 }
 
 /** Grip that moves the in-page panel. The page moves the frame; we only report pointer deltas. */
@@ -406,6 +300,13 @@ export function App() {
     }
   }
 
+  // The round camera lives on the page itself, like Screenity. Drag it where you want it.
+  const hasSession = session !== null;
+  useEffect(() => {
+    if (hasSession) return;
+    void sendToBackground('camera-bubble', { show: camOn && mode !== 'camera' }).catch(() => {});
+  }, [camOn, mode, hasSession]);
+
   // Tell the page how tall the panel is so the frame fits its content.
   useEffect(() => {
     if (!EMBEDDED) return;
@@ -543,20 +444,10 @@ export function App() {
             </AlertDescription>
           </Alert>
         )}
-        {session.cameraOn && !session.camError && session.mode !== 'camera' && camId && (
-          <BubblePlacer deviceId={camId} live={false} />
-        )}
-        {session.camError && (
-          <Alert className="rounded-2xl">
-            <CameraOff />
-            <AlertTitle>Camera not recorded</AlertTitle>
-            <AlertDescription>
-              <p>The camera could not be opened. Recording continues without it.</p>
-              <Button size="sm" variant="outline" onClick={() => void allowCamera()}>
-                Allow camera
-              </Button>
-            </AlertDescription>
-          </Alert>
+        {session.cameraOn && session.mode !== 'camera' && (
+          <p className="text-muted-foreground text-center text-xs">
+            Drag the round camera on the page to move it.
+          </p>
         )}
         {session.noSystemAudio && (
           <Alert className="rounded-2xl">
@@ -761,7 +652,12 @@ export function App() {
                 </SelectContent>
               </Select>
             </div>
-            {camOn && mode !== 'camera' && <BubblePlacer deviceId={camId} />}
+
+            {camOn && mode !== 'camera' && (
+              <p className="text-muted-foreground text-center text-xs">
+                Your camera shows as a round video on the page. Drag it where you want it.
+              </p>
+            )}
             {mode === 'camera' && !camOn && (
               <p className="text-muted-foreground text-center text-xs">
                 Choose a camera to record in Camera mode.

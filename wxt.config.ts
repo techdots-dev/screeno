@@ -34,7 +34,7 @@ export default defineConfig({
       // Only to show the Screeno panel on the page you are on (activeTab, no site access).
       'scripting',
     ],
-    web_accessible_resources: [{ resources: ['panel.html'], matches: ['<all_urls>'] }],
+    web_accessible_resources: [{ resources: ['panel.html', 'camera.html'], matches: ['<all_urls>'] }],
     commands: {
       'toggle-recording': {
         suggested_key: { default: 'Alt+Shift+R' },

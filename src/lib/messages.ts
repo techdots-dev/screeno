@@ -25,6 +25,8 @@ export interface BackgroundApi {
   'save-recording': { req: { id: string }; res: { ok: boolean; error?: string } };
   'delete-recording': { req: { id: string }; res: { ok: boolean } };
   'show-in-folder': { req: { id: string }; res: { ok: boolean } };
+  /** Show or hide the round camera on the page you are on. */
+  'camera-bubble': { req: { show: boolean }; res: { ok: boolean } };
   /** Remove a saved recording from the list, and optionally delete its file from Downloads. */
   'remove-history': { req: { id: string; deleteFile: boolean }; res: { ok: boolean } };
   /** Delete every saved recording's file from Downloads and clear the list. */

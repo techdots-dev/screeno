@@ -1,6 +1,7 @@
 import { listenBackground } from '@/lib/messages';
 import { getSession } from '@/lib/storage';
 import { openPanel } from '@/background/panel';
+import { setCameraBubble } from '@/background/camera-bubble';
 import {
   onTabRemoved,
   onTick,
@@ -38,6 +39,7 @@ export default defineBackground({
         await deleteRecording(m.id);
         return { ok: true };
       },
+      'camera-bubble': async (m) => ({ ok: await setCameraBubble(m.show) }),
       'show-in-folder': async (m) => {
         await showInFolder(m.id);
         return { ok: true };

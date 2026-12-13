@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   badgeText,
-  bubbleRect,
-  coverCrop,
   gbPerHour,
   QUALITIES,
   fitRect,
@@ -72,39 +70,10 @@ describe('isCapturableUrl', () => {
   });
 });
 
-describe('camera bubble', () => {
-  it('sits bottom-left inside the frame', () => {
-    const r = bubbleRect(1920, 1080);
-    expect(r.x).toBeGreaterThan(0);
-    expect(r.y + r.d).toBeLessThan(1080);
-  });
-  it('crops a centred square', () => {
-    expect(coverCrop(1920, 1080)).toEqual({ sx: 420, sy: 0, s: 1080 });
-    expect(coverCrop(720, 1280)).toEqual({ sx: 0, sy: 280, s: 720 });
-  });
-});
-
 describe('quality', () => {
   it('has 16:9 sizes and growing bitrates', () => {
     for (const q of Object.values(QUALITIES)) expect(q.width * 9).toBe(q.height * 16);
     expect(QUALITIES['4k'].videoBps).toBeGreaterThan(QUALITIES['1080p'].videoBps);
   });
   it('estimates about 3.7 GB per hour at 1080p', () => expect(gbPerHour('1080p')).toBe('3.7'));
-  it('scales the bubble with the output', () => {
-    expect(bubbleRect(3840, 2160).d).toBe(bubbleRect(1920, 1080).d * 2);
-  });
-});
-
-describe('bubble position', () => {
-  it('centres on the chosen point', () => {
-    const r = bubbleRect(1920, 1080, { x: 0.5, y: 0.5 });
-    expect(r.x + r.d / 2).toBe(960);
-    expect(r.y + r.d / 2).toBe(540);
-  });
-  it('keeps the whole circle inside the frame', () => {
-    const r = bubbleRect(1920, 1080, { x: 1, y: 1 });
-    expect(r.x + r.d).toBe(1920);
-    expect(r.y + r.d).toBe(1080);
-    expect(bubbleRect(1920, 1080, { x: 0, y: 0 })).toMatchObject({ x: 0, y: 0 });
-  });
 });
