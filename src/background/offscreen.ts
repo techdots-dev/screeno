@@ -11,7 +11,7 @@ export async function ensureOffscreen(): Promise<void> {
   if (await hasOffscreen()) return;
   await chrome.offscreen.createDocument({
     url: 'recorder.html',
-    reasons: ['USER_MEDIA' as chrome.offscreen.Reason],
+    reasons: ['USER_MEDIA', 'DISPLAY_MEDIA'] as chrome.offscreen.Reason[],
     justification: 'Records the tab or screen and hands the file to the download manager.',
   });
 }

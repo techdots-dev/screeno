@@ -52,7 +52,7 @@ Tick every box in both browsers.
 **Setup**
 
 - [ ] Load unpacked as above. The toolbar icon is the default grey ring. The popup opens in light and dark.
-- [ ] `chrome://extensions` shows exactly these permissions: tabCapture, desktopCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. No site access.
+- [ ] `chrome://extensions` shows exactly these permissions: tabCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. No site access.
 
 **Tab mode**
 
@@ -75,9 +75,9 @@ Tick every box in both browsers.
 
 **Screen mode**
 
-- [ ] Choose Screen, Start recording: the browser's own picker opens. Cancel: nothing starts and no icon change.
+- [ ] Choose Screen, Start recording: the browser's own picker opens over the page you are on, with no extra window. Cancel: nothing starts and no icon change.
 - [ ] Pick a screen: it records at 1920x1080. Click the browser's Stop sharing: the file saves to Downloads.
-- [ ] With Share audio on (Windows, or Linux), system audio is in the file. Where the browser offers no system audio (macOS), the popup says so.
+- [ ] With "Share audio" ticked in the picker (Windows, or Linux), system audio is in the file. Where the browser offers no system audio (macOS), the popup says so.
 - [ ] Mac without Screen Recording permission: the popup alert names the System Settings steps.
 - [ ] Alt+Shift+R in Screen mode opens the popup instead of starting.
 

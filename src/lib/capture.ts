@@ -30,3 +30,15 @@ export async function openMicrophone(deviceId: string): Promise<MediaStream> {
     video: false,
   });
 }
+
+/**
+ * Screen mode: the browser's own screen picker, opened from the offscreen document
+ * (reason DISPLAY_MEDIA). The picker appears over the page you are on. The "Share audio"
+ * tick box in that picker decides whether system audio is included.
+ */
+export async function openDisplay(): Promise<MediaStream> {
+  return navigator.mediaDevices.getDisplayMedia({
+    video: { frameRate: { ideal: OUT_FPS, max: OUT_FPS } },
+    audio: true,
+  });
+}

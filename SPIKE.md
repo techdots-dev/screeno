@@ -44,3 +44,10 @@ orchestration around them (index, saving, cleanup, recovery, UI) is covered by P
 `chrome.desktopCapture.chooseDesktopMedia` from the service worker fails with "A target tab is required when called
 from a service worker context". Applied the spec fallback: the picker runs in a short-lived extension window and the
 resulting stream ID goes to the offscreen recorder. Whether the offscreen `getUserMedia` accepts that ID is **Manual**.
+
+## Screen mode, final approach
+
+The `chooseDesktopMedia` route failed twice in Brave: from the service worker (target tab required), then with the ID
+passed to the offscreen recorder ("AbortError: Error starting tab capture"). Replaced with `getDisplayMedia` called in
+the offscreen document, which Chrome supports through the `DISPLAY_MEDIA` offscreen reason. **Manual**: confirm in
+Brave that the picker opens without a user gesture in the recorder and that audio and "Stop sharing" behave.

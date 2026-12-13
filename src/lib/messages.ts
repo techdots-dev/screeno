@@ -14,11 +14,6 @@ export interface StartResult {
 
 export interface BackgroundApi {
   start: { req: { mode: Mode; micDeviceId: string; tabId?: number }; res: StartResult };
-  /** From the picker window, with the stream ID the user chose. */
-  'start-screen': {
-    req: { streamId: string; canAudio: boolean; micDeviceId: string };
-    res: StartResult;
-  };
   stop: { req: Record<string, never>; res: { ok: boolean } };
   pause: { req: Record<string, never>; res: { ok: boolean } };
   resume: { req: Record<string, never>; res: { ok: boolean } };
@@ -41,6 +36,7 @@ export interface BackgroundApi {
 export interface RecorderStartInfo {
   ok: boolean;
   error?: string;
+  cancelled?: boolean;
   errorKind?: StartResult['errorKind'];
   ext?: 'mp4' | 'webm';
   mimeType?: string;
@@ -53,6 +49,7 @@ export interface RecorderApi {
     req: {
       id: string;
       mode: Mode;
+      /** Tab mode only. Screen mode opens the browser's picker in the recorder. */
       streamId: string;
       withAudio: boolean;
       micDeviceId: string;

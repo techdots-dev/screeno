@@ -23,7 +23,6 @@ export default defineConfig({
     },
     permissions: [
       'tabCapture',
-      'desktopCapture',
       'offscreen',
       'activeTab',
       'storage',

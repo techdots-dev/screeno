@@ -1,7 +1,7 @@
 // Offscreen document: owns the capture stream, MediaRecorder and the writer worker.
 import { listenRecorder, sendToBackground } from '@/lib/messages';
 import { RecorderCore } from '@/lib/recorder-core';
-import { openCapture, openMicrophone } from '@/lib/capture';
+import { openCapture, openDisplay, openMicrophone } from '@/lib/capture';
 import { describeCaptureError } from '@/lib/capturable';
 import { pickMimeType } from '@/lib/format';
 import { getFileByName } from '@/lib/opfs';
@@ -28,33 +28,22 @@ function startTicking() {
 listenRecorder({
   'rec-start': async (m) => {
     const { mimeType, ext } = pickMimeType((t) => MediaRecorder.isTypeSupported(t));
-    let capture: MediaStream | null = null;
-    let audioDropped = false;
-    const source = m.mode === 'tab' ? 'tab' : 'desktop';
+    let capture: MediaStream;
     try {
-      capture = await openCapture(source, m.streamId, m.withAudio);
-    } catch (first) {
-      // System audio is not always available (for example on macOS). Retry with video only,
-      // but only when the stream ID has not been used up. Stream IDs are single use, so this
-      // retry can fail too, and then the first error is reported.
-      let second: unknown = null;
-      if (m.mode === 'screen' && m.withAudio) {
-        try {
-          capture = await openCapture(source, m.streamId, false);
-          audioDropped = true;
-        } catch (e) {
-          second = e;
-        }
+      capture =
+        m.mode === 'tab' ? await openCapture('tab', m.streamId, m.withAudio) : await openDisplay();
+    } catch (e) {
+      const err = e as DOMException;
+      // Closing the picker without choosing is not an error.
+      if (
+        m.mode === 'screen' &&
+        err.name === 'NotAllowedError' &&
+        /dismiss|cancel|denied/i.test(err.message)
+      ) {
+        return { ok: false, cancelled: true };
       }
-      if (!capture) {
-        const e = (second ?? first) as DOMException;
-        const d = describeCaptureError(e.name, m.mode);
-        return {
-          ok: false,
-          error: `${d.error} (${e.name}: ${e.message})`,
-          errorKind: d.kind,
-        };
-      }
+      const d = describeCaptureError(err.name, m.mode);
+      return { ok: false, error: `${d.error} (${err.name}: ${err.message})`, errorKind: d.kind };
     }
     let mic: MediaStream | null = null;
     if (m.micDeviceId) {
@@ -85,7 +74,7 @@ listenRecorder({
       return { ok: false, error: `Recording could not start: ${String(e)}`, errorKind: 'other' };
     }
     startTicking();
-    return { ok: true, ext, mimeType, audio: m.withAudio && !audioDropped };
+    return { ok: true, ext, mimeType, audio: capture.getAudioTracks().length > 0 };
   },
   'rec-stop': async () => {
     if (timer) clearInterval(timer);

@@ -9,25 +9,15 @@ import { closeOffscreenIfIdle, ensureOffscreen } from './offscreen';
 import { showIdle, showRecording } from './icon';
 import { recordingPageUrl, saveRecording } from './saving';
 
-/** Opens the extension window that runs the screen picker. */
-async function openScreenPicker(micDeviceId: string) {
-  await chrome.windows.create({
-    url: chrome.runtime.getURL(`picker.html?mic=${encodeURIComponent(micDeviceId)}`),
-    type: 'popup',
-    width: 360,
-    height: 140,
-    focused: true,
-  });
-}
-
-export async function startRecording(
-  req: { mode: Mode; micDeviceId: string; tabId?: number },
-  prepared?: { streamId: string; canAudio: boolean },
-): Promise<StartResult> {
+export async function startRecording(req: {
+  mode: Mode;
+  micDeviceId: string;
+  tabId?: number;
+}): Promise<StartResult> {
   if (await getSession()) return { ok: false, error: 'A recording is already running.' };
 
-  let streamId: string;
-  let withAudio = true;
+  let streamId = '';
+  const withAudio = true;
   let tabId: number | null = null;
 
   if (req.mode === 'tab') {
@@ -51,15 +41,8 @@ export async function startRecording(
         error: 'This page cannot be captured. Try Screen mode.',
       };
     }
-  } else {
-    if (!prepared) {
-      // The picker needs a visible extension page. It calls back with start-screen.
-      await openScreenPicker(req.micDeviceId);
-      return { ok: true };
-    }
-    streamId = prepared.streamId;
-    withAudio = prepared.canAudio;
   }
+  // Screen mode: the recorder opens the browser's own picker, so there is no stream ID here.
 
   const id = crypto.randomUUID();
   const startedAt = Date.now();
@@ -73,7 +56,7 @@ export async function startRecording(
     elapsedMs: 0,
     bytes: 0,
     micOn: Boolean(req.micDeviceId),
-    noSystemAudio: req.mode === 'screen' && !withAudio,
+    noSystemAudio: false,
     warning: null,
   };
   await setSession(session);
@@ -89,6 +72,7 @@ export async function startRecording(
   if (!info.ok || !info.ext) {
     await setSession(null);
     await closeOffscreenIfIdle();
+    if (info.cancelled) return { ok: false, cancelled: true };
     return {
       ok: false,
       error: info.error ?? 'Recording could not start.',
