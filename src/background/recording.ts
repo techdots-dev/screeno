@@ -13,6 +13,7 @@ import { recordingPageUrl, saveRecording } from './saving';
 export async function startRecording(req: {
   mode: Mode;
   micDeviceId: string;
+  cameraDeviceId: string;
   tabId?: number;
 }): Promise<StartResult> {
   if (await getSession()) return { ok: false, error: 'A recording is already running.' };
@@ -57,6 +58,7 @@ export async function startRecording(req: {
     elapsedMs: 0,
     bytes: 0,
     micOn: Boolean(req.micDeviceId),
+    cameraOn: Boolean(req.cameraDeviceId) || req.mode === 'camera',
     noSystemAudio: false,
     warning: null,
   };
@@ -69,6 +71,7 @@ export async function startRecording(req: {
     streamId,
     withAudio,
     micDeviceId: req.micDeviceId,
+    cameraDeviceId: req.cameraDeviceId,
   });
   if (!info.ok || !info.ext) {
     await setSession(null);
@@ -96,6 +99,8 @@ export async function startRecording(req: {
     status: 'recording',
     micOn: Boolean(req.micDeviceId) && !info.micFailed,
     micError: info.micFailed,
+    cameraOn: (Boolean(req.cameraDeviceId) || req.mode === 'camera') && !info.camFailed,
+    camError: info.camFailed,
     noSystemAudio: req.mode === 'screen' && !info.audio,
   });
   await showRecording(0, false);
@@ -175,7 +180,11 @@ export async function toggleFromHotkey() {
     await openPanelOnActiveTab();
     return;
   }
-  const res = await startRecording({ mode: 'tab', micDeviceId: await getLocal('micDeviceId') });
+  const res = await startRecording({
+    mode: 'tab',
+    micDeviceId: await getLocal('micDeviceId'),
+    cameraDeviceId: await getLocal('cameraDeviceId'),
+  });
   if (!res.ok) {
     await chrome.action.setBadgeBackgroundColor({ color: '#dc2626' });
     await chrome.action.setBadgeText({ text: '!' });

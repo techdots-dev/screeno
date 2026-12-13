@@ -9,6 +9,8 @@ export interface RecorderCoreOptions {
   /** Route captured audio to the speakers (Tab mode), because capture mutes the tab. */
   monitorAudio: boolean;
   micStream?: MediaStream | null;
+  /** Camera shown as a bubble on top of a screen or tab recording. */
+  cameraBubble?: MediaStream | null;
   onProgress?: (bytes: number) => void;
   onError?: (message: string) => void;
   /** Fires when the source ends by itself (Stop sharing, tab closed). */
@@ -57,7 +59,7 @@ export class RecorderCore {
     if (!srcVideo) throw new Error('No video track in the captured stream');
     let video = srcVideo;
     if (supportsFitVideo()) {
-      const fit = fitVideoTrack(srcVideo);
+      const fit = fitVideoTrack(srcVideo, this.o.cameraBubble?.getVideoTracks()[0]);
       video = fit.track;
       this.stopFit = fit.stop;
     }
@@ -76,7 +78,11 @@ export class RecorderCore {
     await this.ctx.resume();
 
     const out = new MediaStream([video, ...dest.stream.getAudioTracks()]);
-    this.tracks = [...source.getTracks(), ...(this.o.micStream?.getTracks() ?? [])];
+    this.tracks = [
+      ...source.getTracks(),
+      ...(this.o.micStream?.getTracks() ?? []),
+      ...(this.o.cameraBubble?.getTracks() ?? []),
+    ];
 
     this.recorder = new MediaRecorder(out, {
       mimeType: this.o.mimeType,

@@ -29,8 +29,17 @@ export function isCapturableUrl(url: string | undefined): boolean {
 /** Turns a getUserMedia failure into a short cause in plain words. */
 export function describeCaptureError(
   name: string,
-  mode: 'tab' | 'screen' | 'mic',
-): { error: string; kind: 'screen-permission' | 'mic-permission' | 'cannot-capture' | 'other' } {
+  mode: 'tab' | 'screen' | 'mic' | 'camera',
+): {
+  error: string;
+  kind: 'screen-permission' | 'mic-permission' | 'camera-permission' | 'cannot-capture' | 'other';
+} {
+  if (mode === 'camera') {
+    return {
+      error: 'The camera is blocked or in use. Allow it for Screeno, or close the app using it.',
+      kind: 'camera-permission',
+    };
+  }
   if (mode === 'mic') {
     return {
       error: 'Microphone access is blocked. Allow it on the permissions page, or choose None.',

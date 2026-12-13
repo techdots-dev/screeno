@@ -1,7 +1,7 @@
 // Offscreen document: owns the capture stream, MediaRecorder and the writer worker.
 import { listenRecorder, sendToBackground } from '@/lib/messages';
 import { RecorderCore } from '@/lib/recorder-core';
-import { openCapture, openDisplay, openMicrophone } from '@/lib/capture';
+import { openCamera, openCapture, openDisplay, openMicrophone } from '@/lib/capture';
 import { describeCaptureError } from '@/lib/capturable';
 import { pickMimeType } from '@/lib/format';
 import { getFileByName } from '@/lib/opfs';
@@ -31,7 +31,11 @@ listenRecorder({
     let capture: MediaStream;
     try {
       capture =
-        m.mode === 'tab' ? await openCapture('tab', m.streamId, m.withAudio) : await openDisplay();
+        m.mode === 'tab'
+          ? await openCapture('tab', m.streamId, m.withAudio)
+          : m.mode === 'camera'
+            ? await openCamera(m.cameraDeviceId)
+            : await openDisplay();
     } catch (e) {
       const err = e as DOMException;
       // Closing the picker without choosing is not an error.
@@ -42,7 +46,7 @@ listenRecorder({
       ) {
         return { ok: false, cancelled: true };
       }
-      const d = describeCaptureError(err.name, m.mode);
+      const d = describeCaptureError(err.name, m.mode === 'camera' ? 'camera' : m.mode);
       return { ok: false, error: `${d.error} (${err.name}: ${err.message})`, errorKind: d.kind };
     }
     // A microphone that cannot be opened does not stop the recording. It starts without it.
@@ -56,6 +60,17 @@ listenRecorder({
         micFailed = err.name === 'NotAllowedError' ? 'blocked' : err.name;
       }
     }
+    // The camera bubble on a screen or tab recording is optional too.
+    let bubble: MediaStream | null = null;
+    let camFailed: string | undefined;
+    if (m.mode !== 'camera' && m.cameraDeviceId) {
+      try {
+        bubble = await openCamera(m.cameraDeviceId);
+      } catch (e) {
+        const err = e as DOMException;
+        camFailed = err.name === 'NotAllowedError' ? 'blocked' : err.name;
+      }
+    }
     currentId = m.id;
     ended = false;
     core = new RecorderCore({
@@ -63,6 +78,7 @@ listenRecorder({
       mimeType,
       monitorAudio: m.mode === 'tab',
       micStream: mic,
+      cameraBubble: bubble,
       onSourceEnded: () => end('source-ended'),
       onError: () => end('write-error'),
     });
@@ -71,11 +87,19 @@ listenRecorder({
     } catch (e) {
       capture.getTracks().forEach((t) => t.stop());
       mic?.getTracks().forEach((t) => t.stop());
+      bubble?.getTracks().forEach((t) => t.stop());
       core = null;
       return { ok: false, error: `Recording could not start: ${String(e)}`, errorKind: 'other' };
     }
     startTicking();
-    return { ok: true, ext, mimeType, audio: capture.getAudioTracks().length > 0, micFailed };
+    return {
+      ok: true,
+      ext,
+      mimeType,
+      audio: capture.getAudioTracks().length > 0,
+      micFailed,
+      camFailed,
+    };
   },
   'rec-stop': async () => {
     if (timer) clearInterval(timer);

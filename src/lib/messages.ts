@@ -9,11 +9,15 @@ export interface StartResult {
   cancelled?: boolean;
   /** Plain-words cause. */
   error?: string;
-  errorKind?: 'screen-permission' | 'mic-permission' | 'cannot-capture' | 'other';
+  errorKind?:
+    'screen-permission' | 'mic-permission' | 'camera-permission' | 'cannot-capture' | 'other';
 }
 
 export interface BackgroundApi {
-  start: { req: { mode: Mode; micDeviceId: string; tabId?: number }; res: StartResult };
+  start: {
+    req: { mode: Mode; micDeviceId: string; cameraDeviceId: string; tabId?: number };
+    res: StartResult;
+  };
   stop: { req: Record<string, never>; res: { ok: boolean } };
   pause: { req: Record<string, never>; res: { ok: boolean } };
   resume: { req: Record<string, never>; res: { ok: boolean } };
@@ -48,6 +52,8 @@ export interface RecorderStartInfo {
   audio?: boolean;
   /** The microphone could not be opened, so it is not in the recording. */
   micFailed?: string;
+  /** The camera could not be opened, so there is no bubble. */
+  camFailed?: string;
 }
 
 export interface RecorderApi {
@@ -59,6 +65,7 @@ export interface RecorderApi {
       streamId: string;
       withAudio: boolean;
       micDeviceId: string;
+      cameraDeviceId: string;
     };
     res: RecorderStartInfo;
   };

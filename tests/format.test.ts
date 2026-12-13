@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   badgeText,
+  bubbleRect,
+  coverCrop,
   fitRect,
   formatBytes,
   formatElapsed,
@@ -65,5 +67,17 @@ describe('isCapturableUrl', () => {
   });
   it('explains a blocked screen in plain words', () => {
     expect(describeCaptureError('NotReadableError', 'screen').kind).toBe('screen-permission');
+  });
+});
+
+describe('camera bubble', () => {
+  it('sits bottom-left inside the frame', () => {
+    const r = bubbleRect(1920, 1080);
+    expect(r.x).toBeGreaterThan(0);
+    expect(r.y + r.d).toBeLessThan(1080);
+  });
+  it('crops a centred square', () => {
+    expect(coverCrop(1920, 1080)).toEqual({ sx: 420, sy: 0, s: 1080 });
+    expect(coverCrop(720, 1280)).toEqual({ sx: 0, sy: 280, s: 720 });
   });
 });

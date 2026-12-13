@@ -67,3 +67,17 @@ export function fitRect(srcW: number, srcH: number, dstW = OUT_WIDTH, dstH = OUT
 
 export const LOW_DISK_STOP_BYTES = 500 * 1024 * 1024;
 export const LOW_DISK_WARN_BYTES = 2 * 1024 * 1024 * 1024;
+
+/** Camera bubble in screen and tab recordings: a circle at the bottom left. */
+export const BUBBLE_DIAMETER = 280;
+export const BUBBLE_MARGIN = 48;
+
+export function bubbleRect(outW = OUT_WIDTH, outH = OUT_HEIGHT) {
+  return { x: BUBBLE_MARGIN, y: outH - BUBBLE_MARGIN - BUBBLE_DIAMETER, d: BUBBLE_DIAMETER, outW };
+}
+
+/** Centre square crop so a camera frame fills the circle without stretching. */
+export function coverCrop(srcW: number, srcH: number) {
+  const s = Math.min(srcW, srcH);
+  return { sx: Math.floor((srcW - s) / 2), sy: Math.floor((srcH - s) / 2), s };
+}

@@ -7,9 +7,11 @@
 export async function openPanel(tab: chrome.tabs.Tab | undefined) {
   if (tab?.id !== undefined) {
     try {
+      const saved = (await chrome.storage.local.get('panelPos')).panelPos as
+        { left: number; top: number } | undefined;
       await chrome.scripting.executeScript({
         target: { tabId: tab.id },
-        args: [chrome.runtime.getURL('panel.html')],
+        args: [chrome.runtime.getURL('panel.html'), saved ?? null],
         func: togglePanelInPage,
       });
       return;
@@ -28,7 +30,7 @@ export async function openPanel(tab: chrome.tabs.Tab | undefined) {
 }
 
 /** Runs inside the page. Must be self-contained. */
-function togglePanelInPage(src: string) {
+function togglePanelInPage(src: string, pos: { left: number; top: number } | null) {
   const id = 'screeno-panel';
   const existing = document.getElementById(id);
   if (existing) {
@@ -38,19 +40,40 @@ function togglePanelInPage(src: string) {
   const f = document.createElement('iframe');
   f.id = id;
   f.src = src;
-  f.allow = 'microphone';
+  f.allow = 'microphone; camera';
   f.title = 'Screeno';
   f.style.cssText =
     'position:fixed;top:8px;right:12px;width:340px;height:400px;border:1px solid rgba(128,128,128,.25);' +
     'border-radius:28px;box-shadow:0 12px 40px rgba(0,0,0,.22);z-index:2147483647;color-scheme:normal;background:transparent';
+  const clamp = (left: number, top: number) => ({
+    left: Math.max(0, Math.min(left, window.innerWidth - f.offsetWidth)),
+    top: Math.max(0, Math.min(top, window.innerHeight - 80)),
+  });
+  const place = (left: number, top: number) => {
+    const c = clamp(left, top);
+    f.style.right = 'auto';
+    f.style.left = `${c.left}px`;
+    f.style.top = `${c.top}px`;
+  };
+  if (pos) place(pos.left, pos.top);
   const onMessage = (e: MessageEvent) => {
     if (e.source !== f.contentWindow) return;
-    const d = e.data as { screeno?: string; h?: number } | null;
+    const d = e.data as { screeno?: string; h?: number; dx?: number; dy?: number } | null;
+    if (d?.screeno === 'move' && typeof d.dx === 'number' && typeof d.dy === 'number') {
+      const r = f.getBoundingClientRect();
+      place(r.left + d.dx, r.top + d.dy);
+      return;
+    }
+    if (d?.screeno === 'moved') {
+      const r = f.getBoundingClientRect();
+      void chrome.storage.local.set({ panelPos: { left: r.left, top: r.top } });
+      return;
+    }
     if (d?.screeno === 'close') {
       f.remove();
       window.removeEventListener('message', onMessage);
     } else if (d?.screeno === 'resize' && typeof d.h === 'number') {
-      f.style.height = `${Math.min(Math.ceil(d.h), window.innerHeight - 24)}px`;
+      f.style.height = `${Math.min(Math.ceil(d.h), window.innerHeight - f.offsetTop - 8)}px`;
     }
   };
   window.addEventListener('message', onMessage);

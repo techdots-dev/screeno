@@ -141,3 +141,9 @@ Screeno records one browser tab or your whole screen, with audio, for as long as
 **Single purpose:** Record a browser tab or the screen to a video file.
 
 **Assets still needed before publishing:** final toolbar icon art (the generated ring is a placeholder), 1280x800 screenshots of the popup and the recording page, and a 440x280 promo tile.
+
+### Manual checks: camera and drag
+
+- Camera mode: pick a camera, record, stop; the saved file shows the camera full frame.
+- Screen or Tab with a camera selected: a round bubble appears bottom-left in the video.
+- Drag the panel by its grip, close it, reopen: it returns to the same spot.

@@ -1,4 +1,4 @@
-import { OUT_FPS, OUT_HEIGHT, OUT_WIDTH, fitRect } from './format';
+import { OUT_FPS, OUT_HEIGHT, OUT_WIDTH, bubbleRect, coverCrop, fitRect } from './format';
 
 /**
  * Re-renders a captured video track as a fixed 1920x1080 track: scale to fit, black bars, never
@@ -13,7 +13,10 @@ export function supportsFitVideo(): boolean {
   );
 }
 
-export function fitVideoTrack(source: MediaStreamTrack): {
+export function fitVideoTrack(
+  source: MediaStreamTrack,
+  camera?: MediaStreamTrack | null,
+): {
   track: MediaStreamTrack;
   stop: () => void;
 } {
@@ -23,6 +26,20 @@ export function fitVideoTrack(source: MediaStreamTrack): {
   const generator = new MediaStreamTrackGenerator({ kind: 'video' });
   const frameDuration = 1_000_000 / OUT_FPS;
   let lastTs = -Infinity;
+
+  // Latest camera frame, drawn as a circle on every output frame (the Loom style bubble).
+  let camFrame: VideoFrame | null = null;
+  if (camera) {
+    const reader = new MediaStreamTrackProcessor({ track: camera } as never).readable.getReader();
+    void (async () => {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done || !value) break;
+        camFrame?.close();
+        camFrame = value;
+      }
+    })().catch(() => {});
+  }
 
   const transform = new TransformStream<VideoFrame, VideoFrame>({
     transform(frame, controller) {
@@ -34,6 +51,21 @@ export function fitVideoTrack(source: MediaStreamTrack): {
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, OUT_WIDTH, OUT_HEIGHT);
         ctx.drawImage(frame, r.x, r.y, r.w, r.h);
+        if (camFrame) {
+          const b = bubbleRect();
+          const c = coverCrop(camFrame.displayWidth, camFrame.displayHeight);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(b.x + b.d / 2, b.y + b.d / 2, b.d / 2, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(camFrame, c.sx, c.sy, c.s, c.s, b.x, b.y, b.d, b.d);
+          ctx.restore();
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(b.x + b.d / 2, b.y + b.d / 2, b.d / 2 - 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         controller.enqueue(new VideoFrame(canvas, { timestamp: frame.timestamp }));
       } finally {
         frame.close();
@@ -48,6 +80,9 @@ export function fitVideoTrack(source: MediaStreamTrack): {
     stop: () => {
       generator.stop();
       source.stop();
+      camera?.stop();
+      camFrame?.close();
+      camFrame = null;
     },
   };
 }

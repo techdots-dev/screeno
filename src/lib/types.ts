@@ -1,4 +1,4 @@
-export type Mode = 'tab' | 'screen';
+export type Mode = 'tab' | 'screen' | 'camera';
 
 export type SessionStatus = 'starting' | 'recording' | 'paused' | 'stopping';
 
@@ -13,6 +13,9 @@ export interface Session {
   elapsedMs: number;
   bytes: number;
   micOn: boolean;
+  cameraOn: boolean;
+  /** Why the chosen camera is not in the recording, when it could not be opened. */
+  camError?: string;
   /** Why the chosen microphone is not in the recording, when it could not be opened. */
   micError?: string;
   /** Screen mode: the browser did not offer system audio. */

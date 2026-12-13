@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppWindow,
+  Camera,
+  CameraOff,
+  GripVertical,
   ChevronDown,
   FolderOpen,
   Info,
@@ -48,21 +51,90 @@ function useActiveTab() {
   return tab;
 }
 
-function useMicrophones() {
-  const [mics, setMics] = useState<{ id: string; label: string }[]>([]);
+function useDevices(kind: 'audioinput' | 'videoinput') {
+  const [devices, setDevices] = useState<{ id: string; label: string }[]>([]);
   const [labelled, setLabelled] = useState(false);
   const refresh = useCallback(async () => {
     const all = await navigator.mediaDevices.enumerateDevices();
-    const inputs = all.filter((d) => d.kind === 'audioinput' && d.deviceId !== 'default');
+    const inputs = all.filter((d) => d.kind === kind && d.deviceId !== 'default');
     setLabelled(inputs.some((d) => d.label !== ''));
     const list = inputs.map((d) => ({ id: d.deviceId, label: d.label })).filter((d) => d.label);
-    setMics(list);
+    setDevices(list);
     return list;
-  }, []);
+  }, [kind]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
-  return { mics, labelled, refresh };
+  return { devices, labelled, refresh };
+}
+
+/** Small live preview of the chosen camera. */
+function CameraPreview({ deviceId }: { deviceId: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let gone = false;
+    navigator.mediaDevices
+      .getUserMedia({ video: { deviceId: { exact: deviceId }, width: 320 } })
+      .then((s) => {
+        if (gone) s.getTracks().forEach((t) => t.stop());
+        else {
+          stream = s;
+          if (ref.current) ref.current.srcObject = s;
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, [deviceId]);
+  return (
+    <video
+      ref={ref}
+      autoPlay
+      muted
+      playsInline
+      aria-label="Camera preview"
+      className="mx-auto aspect-square size-24 rounded-full border-4 border-white object-cover shadow-sm [transform:scaleX(-1)]"
+    />
+  );
+}
+
+/** Grip that moves the in-page panel. The page moves the frame; we only report pointer deltas. */
+function DragHandle() {
+  if (!EMBEDDED) return null;
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    let lx = e.screenX;
+    let ly = e.screenY;
+    const move = (m: PointerEvent) => {
+      parent.postMessage({ screeno: 'move', dx: m.screenX - lx, dy: m.screenY - ly }, '*');
+      lx = m.screenX;
+      ly = m.screenY;
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      parent.postMessage({ screeno: 'moved' }, '*');
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  };
+  return (
+    <button
+      type="button"
+      aria-label="Drag to move"
+      title="Drag to move"
+      onPointerDown={onPointerDown}
+      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex size-8 cursor-grab touch-none items-center justify-center rounded-full outline-none focus-visible:ring-[3px] active:cursor-grabbing"
+    >
+      <GripVertical className="size-4" />
+    </button>
+  );
 }
 
 function useShortcut() {
@@ -98,7 +170,7 @@ function VideosView({ onOpenAll }: { onOpenAll: () => void }) {
   const [history] = useHistory();
   const [recordings] = useRecordings();
   const held = recordings.filter(needsAttention);
-  const latest = history.slice(0, 5);
+  const latest = history;
   return (
     <>
       <div className="bg-muted/40 flex flex-col gap-2 p-4">
@@ -121,7 +193,7 @@ function VideosView({ onOpenAll }: { onOpenAll: () => void }) {
             No recordings yet. Finished recordings go to your Downloads folder.
           </p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {latest.map((h) => (
               <li
                 key={h.id}
@@ -170,7 +242,7 @@ function VideosView({ onOpenAll }: { onOpenAll: () => void }) {
       </div>
       <div className="p-4 pt-3">
         <Button variant="outline" className="h-12 w-full rounded-full" onClick={onOpenAll}>
-          {history.length > 5 ? `See all ${history.length} recordings` : 'Open recordings page'}
+          {history.length > 0 ? `Manage all ${history.length} recordings` : 'Open recordings page'}
         </Button>
       </div>
     </>
@@ -183,7 +255,10 @@ export function App() {
   const [session] = useSession();
   const [recordings] = useRecordings();
   const tab = useActiveTab();
-  const { mics, labelled, refresh } = useMicrophones();
+  const { devices: mics, labelled, refresh } = useDevices('audioinput');
+  const { devices: cams, labelled: camLabelled, refresh: refreshCams } = useDevices('videoinput');
+  const [camId, setCamId] = useSetting('cameraDeviceId');
+  const [camError, setCamError] = useState<string | null>(null);
   const shortcut = useShortcut();
   // The permissions window selects a microphone once allowed. Reload the labelled list then.
   useEffect(() => {
@@ -207,6 +282,8 @@ export function App() {
   const capturable = isCapturableUrl(tab?.url);
   const cannotCapture = mode === 'tab' && tab !== null && !capturable;
   const micIsKnown = micId === '' || mics.some((m) => m.id === micId);
+  const camIsKnown = camId === '' || cams.some((c) => c.id === camId);
+  const camOn = camIsKnown && camId !== '';
 
   /**
    * In the page panel the prompt appears on the page and this panel stays open. Only the
@@ -242,6 +319,33 @@ export function App() {
     }
   }
 
+  async function allowCamera() {
+    setCamError(null);
+    if (!EMBEDDED) {
+      void chrome.windows.create({
+        url: chrome.runtime.getURL('permissions.html?kind=camera'),
+        type: 'popup',
+        width: 440,
+        height: 360,
+        focused: true,
+      });
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      stream.getTracks().forEach((t) => t.stop());
+      const list = await refreshCams();
+      if (list[0]) await setCamId(list[0].id);
+    } catch (e) {
+      const err = e as DOMException;
+      setCamError(
+        err.name === 'NotFoundError'
+          ? 'No camera was found.'
+          : 'The browser blocked the camera. Allow it in the address bar or in Site settings, then try again.',
+      );
+    }
+  }
+
   // Tell the page how tall the panel is so the frame fits its content.
   useEffect(() => {
     if (!EMBEDDED) return;
@@ -260,6 +364,7 @@ export function App() {
       const res = await sendToBackground('start', {
         mode,
         micDeviceId: micIsKnown ? micId : '',
+        cameraDeviceId: camOn ? camId : '',
         tabId: tab?.id,
       });
       if (!res.ok && !res.cancelled) setFailure(res);
@@ -302,7 +407,10 @@ export function App() {
       <main className="bg-background flex w-full max-w-[340px] flex-col gap-3 p-4">
         <LiveRegion message={announce} />
         <header className="flex items-center justify-between">
-          <h1 className="text-sm font-semibold">Screeno</h1>
+          <div className="flex items-center gap-1">
+            <DragHandle />
+            <h1 className="text-sm font-semibold">Screeno</h1>
+          </div>
           <CloseButton />
         </header>
         {/* Pill toolbar: stop, timer, pause. */}
@@ -375,6 +483,18 @@ export function App() {
             </AlertDescription>
           </Alert>
         )}
+        {session.camError && (
+          <Alert className="rounded-2xl">
+            <CameraOff />
+            <AlertTitle>Camera not recorded</AlertTitle>
+            <AlertDescription>
+              <p>The camera could not be opened. Recording continues without it.</p>
+              <Button size="sm" variant="outline" onClick={() => void allowCamera()}>
+                Allow camera
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         {session.noSystemAudio && (
           <Alert className="rounded-2xl">
             <Info />
@@ -393,6 +513,7 @@ export function App() {
   const TABS: { value: Mode; label: string; icon: typeof Monitor }[] = [
     { value: 'screen', label: 'Screen', icon: Monitor },
     { value: 'tab', label: 'Tab', icon: AppWindow },
+    { value: 'camera', label: 'Camera', icon: Camera },
   ];
   return (
     <main className="bg-background flex w-full max-w-[340px] flex-col">
@@ -424,6 +545,9 @@ export function App() {
             </button>
           ))}
         </div>
+        <div className="absolute top-3 left-2">
+          <DragHandle />
+        </div>
         <div className="absolute top-3 right-2">
           <CloseButton />
         </div>
@@ -434,7 +558,7 @@ export function App() {
       ) : (
         <>
           {/* Mode tabs: icon over label, underline on the active one */}
-          <div role="tablist" aria-label="Record" className="grid grid-cols-2 border-b">
+          <div role="tablist" aria-label="Record" className="grid grid-cols-3 border-b">
             {TABS.map(({ value, label, icon: Icon }) => {
               const active = mode === value;
               return (
@@ -464,7 +588,9 @@ export function App() {
             >
               {mode === 'tab'
                 ? `Recording this tab: ${tab?.title || 'current page'}`
-                : 'You choose a screen or window when you start'}
+                : mode === 'camera'
+                  ? 'Records only your camera and microphone'
+                  : 'You choose a screen or window when you start'}
             </p>
 
             {/* Microphone row */}
@@ -510,6 +636,59 @@ export function App() {
                 <AlertTitle>Microphone not allowed</AlertTitle>
                 <AlertDescription className="text-destructive">
                   <p>{micError}</p>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {/* Camera row: in Screen and Tab it becomes a round bubble in the recording */}
+            <div className="bg-card flex items-center gap-2 rounded-2xl border px-3 shadow-sm">
+              {camOn ? (
+                <Camera aria-hidden className="size-4 shrink-0 text-emerald-600" />
+              ) : (
+                <CameraOff aria-hidden className="text-muted-foreground size-4 shrink-0" />
+              )}
+              <Label htmlFor="cam" className="sr-only">
+                Camera
+              </Label>
+              <Select
+                value={camOn ? camId : NONE}
+                onValueChange={(v) => {
+                  if (v === ALLOW) void allowCamera();
+                  else setCamId(v === NONE ? '' : v);
+                }}
+              >
+                <SelectTrigger
+                  id="cam"
+                  aria-label="Camera"
+                  className="h-11 w-full min-w-0 border-0 bg-transparent px-0 shadow-none hover:bg-transparent focus-visible:ring-0 dark:bg-transparent dark:hover:bg-transparent [&>svg]:hidden"
+                >
+                  <SelectValue />
+                  <ChevronDown aria-hidden className="text-muted-foreground ml-auto size-4" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>No camera</SelectItem>
+                  {cams.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                  {!camLabelled && <SelectItem value={ALLOW}>Allow camera access</SelectItem>}
+                </SelectContent>
+              </Select>
+            </div>
+            {camOn && EMBEDDED && <CameraPreview deviceId={camId} />}
+            {mode === 'camera' && !camOn && (
+              <p className="text-muted-foreground text-center text-xs">
+                Choose a camera to record in Camera mode.
+              </p>
+            )}
+
+            {camError && (
+              <Alert variant="destructive" className="rounded-2xl">
+                <TriangleAlert />
+                <AlertTitle>Camera not allowed</AlertTitle>
+                <AlertDescription className="text-destructive">
+                  <p>{camError}</p>
                 </AlertDescription>
               </Alert>
             )}

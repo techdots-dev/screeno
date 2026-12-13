@@ -26,3 +26,7 @@
 - `npm run dev` does not launch a browser (`webExt.disabled`); load `.output/chrome-mv3-dev` once and it reloads itself.
 - Recordings page Preview opens the saved file from Downloads in a browser tab (`tabs.create` with a `file://` URL, the browser plays it). The kept copy is still deleted after saving, so previewing does not double disk use. The panel and popup hide their scrollbars and size to their content.
 - A microphone that cannot be opened no longer blocks a recording. It starts without the microphone, and the recording view says why with an "Allow microphone" button that opens the top-level permissions window (a grant made inside the in-page iframe may not apply to the offscreen recorder in Brave). A saved device that is gone falls back to the default microphone.
+
+## Camera, bubble and draggable panel (post-spec)
+
+The spec lists a webcam bubble as a non-goal. The user later asked for Loom-style recording, so Screeno now has a Camera mode (camera plus optional mic) and an optional round camera bubble drawn into Screen and Tab recordings by the same WebCodecs canvas that fits video to 1080p. Camera failures never block recording; a notice offers "Allow camera". The in-page panel can be dragged by its grip; the position is kept in `chrome.storage.local` (`panelPos`) and clamped to the viewport. The panel's "Your videos" tab lists every saved recording, scrollable.

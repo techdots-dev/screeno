@@ -50,3 +50,22 @@ export async function openDisplay(): Promise<MediaStream> {
     audio: true,
   });
 }
+
+/** The camera. A saved device that is gone falls back to the default camera. */
+export async function openCamera(deviceId: string): Promise<MediaStream> {
+  const size = {
+    width: { ideal: OUT_WIDTH },
+    height: { ideal: OUT_HEIGHT },
+    frameRate: { ideal: OUT_FPS },
+  };
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: deviceId ? { deviceId: { exact: deviceId }, ...size } : size,
+      audio: false,
+    });
+  } catch (e) {
+    const name = (e as DOMException).name;
+    if (!deviceId || (name !== 'OverconstrainedError' && name !== 'NotFoundError')) throw e;
+    return navigator.mediaDevices.getUserMedia({ video: size, audio: false });
+  }
+}

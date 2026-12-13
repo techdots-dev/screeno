@@ -6,6 +6,8 @@ export interface LocalSchema {
   mode: Mode;
   /** '' means no microphone. */
   micDeviceId: string;
+  /** '' means no camera. */
+  cameraDeviceId: string;
   recordings: RecordingMeta[];
   history: HistoryEntry[];
 }
@@ -13,7 +15,13 @@ export interface SessionSchema {
   session: Session | null;
 }
 
-export const DEFAULTS: LocalSchema = { mode: 'tab', micDeviceId: '', recordings: [], history: [] };
+export const DEFAULTS: LocalSchema = {
+  mode: 'tab',
+  micDeviceId: '',
+  cameraDeviceId: '',
+  recordings: [],
+  history: [],
+};
 
 export async function getLocal<K extends keyof LocalSchema>(key: K): Promise<LocalSchema[K]> {
   const r = await chrome.storage.local.get(key);
@@ -59,7 +67,7 @@ function useStored<T>(area: 'local' | 'session', key: string, initial: T, read: 
 }
 
 /** Reads a remembered setting and keeps it in sync across contexts. */
-export function useSetting<K extends 'mode' | 'micDeviceId'>(key: K) {
+export function useSetting<K extends 'mode' | 'micDeviceId' | 'cameraDeviceId'>(key: K) {
   const [value, ready] = useStored<LocalSchema[K]>('local', key, DEFAULTS[key], () =>
     getLocal(key),
   );
