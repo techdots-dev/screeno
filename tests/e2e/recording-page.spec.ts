@@ -84,6 +84,12 @@ test('saved recordings are listed, and Delete file removes the file from Downloa
   await expect(row).toBeVisible();
   await expect(row.getByText('In Downloads')).toBeVisible();
 
+  // Preview opens the saved file in a browser tab.
+  const opened = context.waitForEvent('page');
+  await row.getByRole('button', { name: 'Preview' }).click();
+  // Playwright renames downloads to extension-less files, so only the new tab is asserted.
+  await opened;
+
   // Delete from the list only keeps the file; Delete file removes it too.
   const info = await seed.evaluate(async () => {
     const { history } = (await chrome.storage.local.get('history')) as {

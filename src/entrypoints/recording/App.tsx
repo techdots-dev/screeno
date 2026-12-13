@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Download,
   FolderOpen,
+  Play,
   Trash2,
   TriangleAlert,
   X,
@@ -373,6 +374,14 @@ function useExists(entries: HistoryEntry[]) {
   return exists;
 }
 
+/** Opens the saved file in a browser tab, where the browser's own player plays it. */
+async function previewFile(downloadId: number) {
+  const [item] = await chrome.downloads.search({ id: downloadId });
+  if (!item?.exists) return toast.error('The file is no longer in Downloads.');
+  const path = item.filename.replace(/\\/g, '/');
+  await chrome.tabs.create({ url: `file://${path.startsWith('/') ? '' : '/'}${encodeURI(path)}` });
+}
+
 function HistoryTable({ items }: { items: HistoryEntry[] }) {
   const { rows, page, pages, setPage } = usePaged(items);
   const exists = useExists(rows);
@@ -390,7 +399,7 @@ function HistoryTable({ items }: { items: HistoryEntry[] }) {
           <TableRow>
             <TableHead>Recording</TableHead>
             <TableHead className="w-36">File</TableHead>
-            <TableHead className="w-28 text-right">Actions</TableHead>
+            <TableHead className="w-36 text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -411,6 +420,16 @@ function HistoryTable({ items }: { items: HistoryEntry[] }) {
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Preview"
+                      title="Preview video"
+                      disabled={!there}
+                      onClick={() => previewFile(h.downloadId)}
+                    >
+                      <Play />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"

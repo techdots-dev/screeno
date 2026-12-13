@@ -7,6 +7,10 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { App } from './App';
 
 followSystemTheme();
+// The panel sizes itself to its content, so it never needs a scrollbar.
+document.documentElement.style.overflow = 'hidden';
+document.body.style.overflow = 'hidden';
+document.body.style.margin = '0';
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <TooltipProvider>

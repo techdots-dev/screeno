@@ -211,7 +211,7 @@ export function App() {
   if (session && session.status !== 'starting') {
     const paused = session.status === 'paused';
     return (
-      <main className="flex w-80 flex-col gap-4 p-4">
+      <main className="flex w-full max-w-80 flex-col gap-4 p-4">
         <LiveRegion message={announce} />
         <header className="flex items-center justify-between">
           <h1 className="text-sm font-semibold">Screeno</h1>
@@ -273,7 +273,7 @@ export function App() {
 
   const starting = busy || session?.status === 'starting';
   return (
-    <main className="flex w-80 flex-col gap-4 p-4">
+    <main className="flex w-full max-w-80 flex-col gap-4 p-4">
       <LiveRegion message={announce} />
       <header className="flex items-center justify-between">
         <h1 className="text-sm font-semibold">Screeno</h1>
