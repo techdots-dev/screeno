@@ -65,7 +65,12 @@ export default defineBackground({
       },
     });
 
-    chrome.action.onClicked.addListener((tab) => void openPanel(tab));
+    // While recording, the toolbar button just stops and opens the recording page.
+    chrome.action.onClicked.addListener(async (tab) => {
+      const s = await getSession();
+      if (s && s.status !== 'starting') await stopRecording();
+      else if (!s) await openPanel(tab);
+    });
     chrome.commands.onCommand.addListener((c) => {
       if (c === 'toggle-recording') void toggleFromHotkey();
     });

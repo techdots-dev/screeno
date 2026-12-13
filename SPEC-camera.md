@@ -51,7 +51,7 @@ This extends the original build spec. It replaces the "no webcam bubble" non-goa
 - DRAG-3: the panel stays inside the window (top at least 0, at least 80 px on screen vertically, never past the right edge). Its height is limited to the space below its top.
 - DRAG-4: the position is saved on release (`panelPos`) and used when the panel opens again.
 - DRAG-5: the grip is a button with the name "Drag to move", with a visible focus ring, and a grabbing cursor while dragging.
-- DRAG-6: while a recording is running the toolbar button opens the browser popup, not the in-page panel, so the panel can never appear in a shared tab or screen.
+- DRAG-6: while a recording is running the toolbar button stops the recording and opens the recording page, so the panel can never appear in a shared tab or screen.
 
 ## 6. Header layout
 
