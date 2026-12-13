@@ -11,6 +11,7 @@ export default tseslint.config(
     files: ['**/*.{ts,tsx,mjs}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node, chrome: 'readonly' } },
     plugins: { 'react-hooks': reactHooks },
+    ignores: ['tests/e2e/**'],
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
