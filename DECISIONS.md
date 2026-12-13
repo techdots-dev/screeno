@@ -6,3 +6,12 @@
 - Video fitting: WebCodecs track processor and generator with an OffscreenCanvas, applied to every capture, rather than constraints alone (see SPIKE.md).
 - WebM fallback has no streaming header fix. MP4 is supported in Chromium 126 and later, which covers current Chrome and Brave. WebM output still plays but may lack seeking.
 - Free disk space proxy: `navigator.storage.estimate()` quota minus usage.
+- Light `--destructive` darkened from oklch(0.577 …) to oklch(0.55 …): the stock value gave 4.49:1 on white text, just under WCAG AA. Destructive alert descriptions use `text-destructive` instead of the 90% opacity variant for the same reason.
+- `isCapturableUrl(undefined)` is true: without `activeTab` the URL is hidden, so the browser decides when `tabCapture` is called.
+- The popup closes itself after a successful start. In Screen mode it shows "Choose a screen" while the picker is open.
+- The recording page keeps the private copy while it is open, so Save again and Show in folder work, and removes it when the page closes (FR-10). A saved recording that nobody viewed is cleaned up right away.
+- Recovery runs when the service worker boots with no active session, and on `runtime.onStartup`. A worker restart during a live recording is skipped because the session survives in `chrome.storage.session`.
+- Files in the private file system with no index entry (browser quit before the entry was written) are adopted as interrupted recordings. Empty ones are deleted.
+- The tooltip with the hotkey hint is on the Start button. The shortcut text comes from `chrome.commands.getAll`, so a rebound key shows correctly.
+- Error badge "!" stays on the toolbar while a recording needs attention, not only on a start error.
+- The "Saved" popup state from the spec lives on the recording page, which shows "Saved to Downloads" with Show in folder. The popup is not open when saving finishes, so it has no saved state. "Record again" is the popup's Start button.

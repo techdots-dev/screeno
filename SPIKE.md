@@ -23,3 +23,18 @@ user gesture, so those rows are marked **Manual** and are in the README checklis
 - Free disk space: there is no direct API. `navigator.storage.estimate()` with `unlimitedStorage` is used as a proxy
   (`quota - usage`). Needs confirmation on a nearly full disk (**Manual**). Disk-full write errors from the writer are
   also treated as a stop condition.
+
+## Crash recovery granularity
+
+Chrome writes fragmented MP4 (`moov` first, then `moof` fragments, 2 fragments in a 5 s synthetic clip), so a file cut
+short by a crash plays up to the last complete fragment. Fragments close on keyframes, so a force-quit can lose up to
+about one keyframe interval (about 3 s with default encoder settings), a little more than the "about 2 seconds" in the
+acceptance criteria. Chunks still reach disk every second. **Manual** check on a real force-quit.
+
+## Automation limit found while building milestone 3
+
+Playwright's Chromium (v160, headless and headed, with `--allowlisted-extension-id`) issues a tab stream ID from
+`chrome.tabCapture.getMediaStreamId` but then rejects it: `getUserMedia` with `chromeMediaSource: "tab"` throws
+`NotFoundError: Requested device not found`, even from an extension page with the simplest constraints. So the real
+tab and screen capture checks cannot run under Playwright. They are in the README manual checklist. The
+orchestration around them (index, saving, cleanup, recovery, UI) is covered by Playwright with seeded files.

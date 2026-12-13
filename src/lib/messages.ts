@@ -1,0 +1,113 @@
+import type { Mode } from './types';
+
+/**
+ * Every cross-context message is a member of one discriminated union, built from these two maps.
+ * Each key has exactly one handler. `target` keeps a broadcast from reaching the wrong context.
+ */
+export interface StartResult {
+  ok: boolean;
+  cancelled?: boolean;
+  /** Plain-words cause. */
+  error?: string;
+  errorKind?: 'screen-permission' | 'mic-permission' | 'cannot-capture' | 'other';
+}
+
+export interface BackgroundApi {
+  start: { req: { mode: Mode; micDeviceId: string; tabId?: number }; res: StartResult };
+  stop: { req: Record<string, never>; res: { ok: boolean } };
+  pause: { req: Record<string, never>; res: { ok: boolean } };
+  resume: { req: Record<string, never>; res: { ok: boolean } };
+  'save-recording': { req: { id: string }; res: { ok: boolean; error?: string } };
+  'delete-recording': { req: { id: string }; res: { ok: boolean } };
+  'show-in-folder': { req: { id: string }; res: { ok: boolean } };
+  /** From the recorder, once a second. */
+  tick: { req: { id: string; elapsedMs: number; bytes: number }; res: { ok: boolean } };
+  /** From the recorder: the source ended on its own, or the recording must stop. */
+  'recorder-ended': {
+    req: { id: string; reason: 'source-ended' | 'low-disk' | 'write-error' };
+    res: { ok: boolean };
+  };
+  /** From the recorder: free space is under the warning threshold. */
+  'recorder-warning': { req: { id: string; warning: 'low-disk' | null }; res: { ok: boolean } };
+}
+
+export interface RecorderStartInfo {
+  ok: boolean;
+  error?: string;
+  errorKind?: StartResult['errorKind'];
+  ext?: 'mp4' | 'webm';
+  mimeType?: string;
+}
+
+export interface RecorderApi {
+  'rec-start': {
+    req: {
+      id: string;
+      mode: Mode;
+      streamId: string;
+      withAudio: boolean;
+      micDeviceId: string;
+    };
+    res: RecorderStartInfo;
+  };
+  'rec-stop': { req: { id: string }; res: { ok: boolean; bytes: number; durationMs: number } };
+  'rec-pause': { req: { id: string }; res: { ok: boolean } };
+  'rec-resume': { req: { id: string }; res: { ok: boolean } };
+  'rec-make-url': { req: { fileName: string }; res: { ok: boolean; url?: string; error?: string } };
+  'rec-revoke-url': { req: { fileName: string }; res: { ok: boolean } };
+  'rec-ping': { req: Record<string, never>; res: { ok: boolean } };
+}
+
+type AnyApi<A> = { [K in keyof A]: { req: object; res: unknown } };
+
+type Union<Target extends string, Api extends AnyApi<Api>> = {
+  [K in keyof Api]: { target: Target; type: K } & Api[K]['req'];
+}[keyof Api];
+
+export type BackgroundMessage = Union<'background', BackgroundApi>;
+export type RecorderMessage = Union<'recorder', RecorderApi>;
+
+type Handlers<Api extends AnyApi<Api>, Msg> = {
+  [K in keyof Api]: (
+    msg: Extract<Msg, { type: K }>,
+    sender: chrome.runtime.MessageSender,
+  ) => Api[K]['res'] | Promise<Api[K]['res']>;
+};
+
+/** Registers one handler per message type for a target. Unknown targets are ignored. */
+export function listen<Api extends AnyApi<Api>, Msg>(
+  target: 'background' | 'recorder',
+  handlers: Handlers<Api, Msg>,
+) {
+  chrome.runtime.onMessage.addListener((raw, sender, sendResponse) => {
+    const msg = raw as { target?: string; type?: string };
+    if (msg?.target !== target || !msg.type || !(msg.type in handlers)) return false;
+    const handler = handlers[msg.type as keyof Api] as (m: unknown, s: unknown) => unknown;
+    Promise.resolve(handler(raw, sender)).then(sendResponse, (e) =>
+      sendResponse({ ok: false, error: String(e) }),
+    );
+    return true;
+  });
+}
+
+type ReqOf<Api, K extends keyof Api> = Api[K] extends { req: infer R extends object } ? R : never;
+type ResOf<Api, K extends keyof Api> = Api[K] extends { res: infer R } ? R : never;
+
+export function sendToBackground<K extends keyof BackgroundApi>(
+  type: K,
+  req: ReqOf<BackgroundApi, K>,
+): Promise<ResOf<BackgroundApi, K>> {
+  return chrome.runtime.sendMessage({ target: 'background', type, ...req });
+}
+
+export function sendToRecorder<K extends keyof RecorderApi>(
+  type: K,
+  req: ReqOf<RecorderApi, K>,
+): Promise<ResOf<RecorderApi, K>> {
+  return chrome.runtime.sendMessage({ target: 'recorder', type, ...req });
+}
+
+export const listenBackground = (h: Handlers<BackgroundApi, BackgroundMessage>): void =>
+  listen<BackgroundApi, BackgroundMessage>('background', h);
+export const listenRecorder = (h: Handlers<RecorderApi, RecorderMessage>): void =>
+  listen<RecorderApi, RecorderMessage>('recorder', h);

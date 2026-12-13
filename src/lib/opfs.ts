@@ -1,29 +1,32 @@
 /** Helpers for the extension's private file system (OPFS). Works in pages and the service worker. */
-const DIR = 'recordings';
-
 export async function recordingsDir(): Promise<FileSystemDirectoryHandle> {
   const root = await navigator.storage.getDirectory();
-  return root.getDirectoryHandle(DIR, { create: true });
+  return root.getDirectoryHandle('recordings', { create: true });
 }
 
-export const partName = (id: string, ext: string) => `${id}.${ext}`;
-
-export async function getRecordingFile(id: string, ext: string): Promise<File | null> {
+export async function getFileByName(name: string): Promise<File | null> {
   try {
-    const dir = await recordingsDir();
-    return await (await dir.getFileHandle(partName(id, ext))).getFile();
+    return await (await (await recordingsDir()).getFileHandle(name)).getFile();
   } catch {
     return null;
   }
 }
 
-export async function deleteRecordingFile(id: string, ext: string): Promise<void> {
+export async function deleteFileByName(name: string): Promise<void> {
   try {
-    const dir = await recordingsDir();
-    await dir.removeEntry(partName(id, ext));
+    await (await recordingsDir()).removeEntry(name);
   } catch {
     /* already gone */
   }
+}
+
+export async function listFileNames(): Promise<string[]> {
+  const names: string[] = [];
+  const dir = (await recordingsDir()) as FileSystemDirectoryHandle & {
+    keys(): AsyncIterable<string>;
+  };
+  for await (const name of dir.keys()) names.push(name);
+  return names;
 }
 
 /** Free space as the browser reports it. With unlimitedStorage, quota is usage plus free disk. */

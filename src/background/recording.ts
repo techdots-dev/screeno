@@ -1,0 +1,187 @@
+import { sendToRecorder, type StartResult } from '@/lib/messages';
+import { isCapturableUrl } from '@/lib/capturable';
+import { recordingFileName } from '@/lib/format';
+import { getFileByName } from '@/lib/opfs';
+import { addRecording, updateRecording } from '@/lib/recordings';
+import { getLocal, getSession, setSession } from '@/lib/storage';
+import { privateFileName, type Mode, type Session } from '@/lib/types';
+import { closeOffscreenIfIdle, ensureOffscreen } from './offscreen';
+import { showIdle, showRecording } from './icon';
+import { recordingPageUrl, saveRecording } from './saving';
+
+function chooseScreen(): Promise<{ streamId: string; canAudio: boolean }> {
+  return new Promise((resolve) => {
+    chrome.desktopCapture.chooseDesktopMedia(['screen', 'audio'], (streamId, options) => {
+      resolve({ streamId, canAudio: Boolean(options?.canRequestAudioTrack) });
+    });
+  });
+}
+
+export async function startRecording(req: {
+  mode: Mode;
+  micDeviceId: string;
+  tabId?: number;
+}): Promise<StartResult> {
+  if (await getSession()) return { ok: false, error: 'A recording is already running.' };
+
+  let streamId: string;
+  let withAudio = true;
+  let tabId: number | null = null;
+
+  if (req.mode === 'tab') {
+    const tab = req.tabId
+      ? await chrome.tabs.get(req.tabId)
+      : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+    if (!tab?.id || !isCapturableUrl(tab.url)) {
+      return {
+        ok: false,
+        errorKind: 'cannot-capture',
+        error: 'This page cannot be captured. Try Screen mode.',
+      };
+    }
+    tabId = tab.id;
+    try {
+      streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
+    } catch {
+      return {
+        ok: false,
+        errorKind: 'cannot-capture',
+        error: 'This page cannot be captured. Try Screen mode.',
+      };
+    }
+  } else {
+    const pick = await chooseScreen();
+    if (!pick.streamId) return { ok: false, cancelled: true };
+    streamId = pick.streamId;
+    withAudio = pick.canAudio;
+  }
+
+  const id = crypto.randomUUID();
+  const startedAt = Date.now();
+  const session: Session = {
+    id,
+    mode: req.mode,
+    tabId,
+    startedAt,
+    ext: 'mp4',
+    status: 'starting',
+    elapsedMs: 0,
+    bytes: 0,
+    micOn: Boolean(req.micDeviceId),
+    noSystemAudio: req.mode === 'screen' && !withAudio,
+    warning: null,
+  };
+  await setSession(session);
+  // The stream ID is single use and expires within seconds, so it goes straight to the recorder.
+  await ensureOffscreen();
+  const info = await sendToRecorder('rec-start', {
+    id,
+    mode: req.mode,
+    streamId,
+    withAudio,
+    micDeviceId: req.micDeviceId,
+  });
+  if (!info.ok || !info.ext) {
+    await setSession(null);
+    await closeOffscreenIfIdle();
+    return {
+      ok: false,
+      error: info.error ?? 'Recording could not start.',
+      errorKind: info.errorKind,
+    };
+  }
+  await addRecording({
+    id,
+    name: recordingFileName(new Date(startedAt), info.ext),
+    ext: info.ext,
+    mode: req.mode,
+    createdAt: startedAt,
+    durationMs: 0,
+    bytes: 0,
+    status: 'recording',
+  });
+  await setSession({ ...session, ext: info.ext, status: 'recording' });
+  await showRecording(0, false);
+  return { ok: true };
+}
+
+export async function pauseRecording(): Promise<{ ok: boolean }> {
+  const s = await getSession();
+  if (s?.status !== 'recording') return { ok: false };
+  await sendToRecorder('rec-pause', { id: s.id });
+  await setSession({ ...s, status: 'paused' });
+  await showRecording(s.elapsedMs, true);
+  return { ok: true };
+}
+
+export async function resumeRecording(): Promise<{ ok: boolean }> {
+  const s = await getSession();
+  if (s?.status !== 'paused') return { ok: false };
+  await sendToRecorder('rec-resume', { id: s.id });
+  await setSession({ ...s, status: 'recording' });
+  await showRecording(s.elapsedMs, false);
+  return { ok: true };
+}
+
+/** Finalise the file, open the recording page, and start saving to Downloads. */
+export async function stopRecording(): Promise<{ ok: boolean }> {
+  const s = await getSession();
+  if (!s || s.status === 'stopping' || s.status === 'starting') return { ok: false };
+  await setSession({ ...s, status: 'stopping' });
+
+  let bytes = s.bytes;
+  let durationMs = s.elapsedMs;
+  try {
+    const r = await sendToRecorder('rec-stop', { id: s.id });
+    if (r?.ok) ({ bytes, durationMs } = r);
+  } catch {
+    /* recorder is gone, use what is on disk */
+  }
+  const file = await getFileByName(privateFileName({ id: s.id, ext: s.ext }));
+  if (file) bytes = file.size;
+
+  await updateRecording(s.id, { status: 'saving', bytes, durationMs });
+  await setSession(null);
+  await showIdle();
+  await chrome.tabs.create({ url: recordingPageUrl(s.id) });
+  await saveRecording(s.id);
+  return { ok: true };
+}
+
+export async function onTick(id: string, elapsedMs: number, bytes: number) {
+  const s = await getSession();
+  if (!s || s.id !== id || (s.status !== 'recording' && s.status !== 'paused')) return;
+  await setSession({ ...s, elapsedMs, bytes });
+  if (s.status === 'recording') await showRecording(elapsedMs, false);
+}
+
+export async function onWarning(id: string, warning: 'low-disk' | null) {
+  const s = await getSession();
+  if (s?.id === id) await setSession({ ...s, warning });
+}
+
+/** The recorded tab closed. */
+export async function onTabRemoved(tabId: number) {
+  const s = await getSession();
+  if (s?.mode === 'tab' && s.tabId === tabId) await stopRecording();
+}
+
+export async function toggleFromHotkey() {
+  const s = await getSession();
+  if (s) {
+    await stopRecording();
+    return;
+  }
+  const mode = await getLocal('mode');
+  if (mode === 'screen') {
+    // The screen picker needs a click, so open the popup instead.
+    await chrome.action.openPopup().catch(() => {});
+    return;
+  }
+  const res = await startRecording({ mode: 'tab', micDeviceId: await getLocal('micDeviceId') });
+  if (!res.ok) {
+    await chrome.action.setBadgeBackgroundColor({ color: '#dc2626' });
+    await chrome.action.setBadgeText({ text: '!' });
+    await chrome.action.openPopup().catch(() => {});
+  }
+}
