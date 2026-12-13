@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Mic, TriangleAlert } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { LiveRegion } from '@/components/live-region';
+import { setLocal } from '@/lib/storage';
 
 type State = 'idle' | 'granted' | 'blocked';
 
@@ -22,12 +23,22 @@ export function App() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((t) => t.stop());
+      // Labels appear once allowed. Pick the first microphone so the popup is ready to record.
+      const first = (await navigator.mediaDevices.enumerateDevices()).find(
+        (d) => d.kind === 'audioinput' && d.deviceId !== 'default' && d.label,
+      );
+      if (first) await setLocal('micDeviceId', first.deviceId);
       setState('granted');
       setTimeout(() => window.close(), 1500);
     } catch {
       setState('blocked');
     }
   }
+
+  // Ask straight away: the visible page is what lets the browser show its prompt.
+  useEffect(() => {
+    void allow();
+  }, []);
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 p-6">

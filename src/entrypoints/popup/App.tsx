@@ -50,17 +50,6 @@ function useMicrophones() {
   return { mics, labelled, refresh };
 }
 
-function describeMicError(e: DOMException): string {
-  if (e.name === 'NotFoundError') return 'No microphone was found. Plug one in and try again.';
-  if (e.name === 'NotAllowedError' && /dismiss/i.test(e.message)) {
-    return 'The permission prompt was closed. Choose Allow microphone access again, then press Allow.';
-  }
-  if (e.name === 'NotAllowedError') {
-    return 'The browser blocked the microphone. In browser settings, go to Privacy and security, Site settings, Microphone, remove Screeno from Blocked, then try again.';
-  }
-  return `The microphone could not be opened (${e.name}).`;
-}
-
 function useShortcut() {
   const [key, setKey] = useState('Alt+Shift+R');
   useEffect(() => {
@@ -80,10 +69,13 @@ export function App() {
   const tab = useActiveTab();
   const { mics, labelled, refresh } = useMicrophones();
   const shortcut = useShortcut();
+  // The permissions window selects a microphone once allowed. Reload the labelled list then.
+  useEffect(() => {
+    void refresh();
+  }, [micId, refresh]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<StartResult | null>(null);
   const [announce, setAnnounce] = useState('');
-  const [micError, setMicError] = useState<string | null>(null);
 
   // Announce only start, pause, resume and stop.
   const status = session?.status;
@@ -98,17 +90,18 @@ export function App() {
   const cannotCapture = mode === 'tab' && tab !== null && !capturable;
   const micIsKnown = micId === '' || mics.some((m) => m.id === micId);
 
-  /** Asks for the microphone right here and stays on this screen, whatever the outcome. */
-  async function allowMicrophone() {
-    setMicError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach((t) => t.stop());
-      const list = await refresh();
-      if (list[0]) await setMicId(list[0].id);
-    } catch (e) {
-      setMicError(describeMicError(e as DOMException));
-    }
+  /**
+   * The browser cannot show a permission prompt from the toolbar popup (it closes as the prompt
+   * opens), so a small extension window asks and closes itself.
+   */
+  function allowMicrophone() {
+    void chrome.windows.create({
+      url: chrome.runtime.getURL('permissions.html'),
+      type: 'popup',
+      width: 440,
+      height: 360,
+      focused: true,
+    });
   }
 
   async function start() {
@@ -249,7 +242,7 @@ export function App() {
         <Select
           value={micIsKnown && micId ? micId : NONE}
           onValueChange={(v) => {
-            if (v === ALLOW) void allowMicrophone();
+            if (v === ALLOW) allowMicrophone();
             else setMicId(v === NONE ? '' : v);
           }}
         >
@@ -277,16 +270,6 @@ export function App() {
             <Button size="sm" variant="outline" onClick={() => setMode('screen')}>
               Switch to Screen
             </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {micError && (
-        <Alert variant="destructive">
-          <TriangleAlert />
-          <AlertTitle>Microphone not allowed</AlertTitle>
-          <AlertDescription className="text-destructive">
-            <p>{micError}</p>
           </AlertDescription>
         </Alert>
       )}
