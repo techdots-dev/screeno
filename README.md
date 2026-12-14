@@ -8,7 +8,34 @@ Everything stays on your computer: no account, no uploads, no analytics, no remo
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/techdots-dev/screeno)](https://github.com/techdots-dev/screeno/releases/latest) [![CI](https://github.com/techdots-dev/screeno/actions/workflows/ci.yml/badge.svg)](https://github.com/techdots-dev/screeno/actions/workflows/ci.yml)
 
-## Install (no building needed)
+## Download (for everyone, no coding needed)
+
+**Just want to use Screeno? Start here.**
+
+> ### [Click here to download Screeno (screeno-chrome.zip)](https://github.com/techdots-dev/screeno/releases/latest/download/screeno-chrome.zip)
+
+That one click downloads a zip file. Then follow these steps, which take about two minutes. They work the same in
+Chrome and Brave, on Windows, Mac and Linux.
+
+1. **Unzip the file.** Double-click it in your Downloads folder (on Windows, right-click and choose Extract All). You
+   get a folder called `screeno-chrome`. Move it somewhere you will keep it, like Documents. Do not delete it later,
+   because the browser uses it to run Screeno.
+2. **Open your browser's extensions page.** Copy `chrome://extensions` into the address bar in Chrome, or
+   `brave://extensions` in Brave, and press Enter.
+3. **Turn on "Developer mode"** with the switch at the top right of that page.
+4. Click **"Load unpacked"** and pick the folder from step 1.
+5. Click the **puzzle-piece icon** next to the address bar and the **pin** next to Screeno, so its icon stays visible.
+
+Done. Click the Screeno icon to start recording. If Chrome says "Disable developer mode extensions" when it starts,
+press **Cancel** to keep Screeno on.
+
+Looking for older versions or what changed? See the **[Releases page](https://github.com/techdots-dev/screeno/releases)**
+(the "Releases" box on the right side of this page).
+
+Two small things to set once (steps are in the sections below): turn off "Ask where to save each file before
+downloading" so videos save without a window, and on a Mac allow Screen Recording for your browser.
+
+## Install (the same steps, with more detail)
 
 You need Chrome or Brave, version 117 or newer.
 
