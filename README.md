@@ -6,6 +6,8 @@ disk while it records and saves the finished video to your Downloads folder when
 
 Everything stays on your computer: no account, no uploads, no analytics, no remote code, no network calls.
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/techdots-dev/screeno)](https://github.com/techdots-dev/screeno/releases/latest) [![CI](https://github.com/techdots-dev/screeno/actions/workflows/ci.yml/badge.svg)](https://github.com/techdots-dev/screeno/actions/workflows/ci.yml)
+
 ## Install (no building needed)
 
 You need Chrome or Brave, version 117 or newer.
@@ -214,3 +216,10 @@ are checked by hand with the list below.
 
 Name: Screeno. Single purpose: record a browser tab, the screen or the camera to a video file. Before a store release:
 final toolbar icon art (the generated ring is a placeholder), 1280x800 screenshots, and a 440x280 promo tile.
+
+## Contributing, security and license
+
+Screeno is open source under the [MIT license](LICENSE). Contributions are welcome: read
+[CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Found a security problem? See
+[SECURITY.md](SECURITY.md). What Screeno does with your data (nothing leaves your computer) is in
+[PRIVACY.md](PRIVACY.md). Third-party packages are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
