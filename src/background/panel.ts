@@ -1,5 +1,5 @@
 /**
- * The toolbar button opens Screeno as a panel inside the page you are on (like Screenity), so it
+ * The toolbar button opens Screeno as a panel inside the page you are on, so it
  * stays open while the browser shows its microphone prompt. A normal toolbar popup closes the
  * moment focus moves. The panel is an extension iframe injected with activeTab and scripting.
  * Pages that cannot be injected into (browser pages, web stores) fall back to the toolbar popup.

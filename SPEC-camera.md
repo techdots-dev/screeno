@@ -6,7 +6,7 @@ This extends the original build spec. It replaces the "no webcam bubble" non-goa
 ## 1. Goals
 
 1. Record like Loom: screen or tab with a round live camera you can drag anywhere, or camera only.
-2. Feel like Screenity: the camera is a real round video on the page, dragged directly, and the control panel can be dragged too.
+2. Direct and simple: the camera is a real round video on the page, dragged directly, and the control panel can be dragged too.
 3. Let the user pick the output quality in one small place, not in every screen.
 4. Stay local: nothing leaves the computer. No new network access.
 
@@ -31,13 +31,13 @@ This extends the original build spec. It replaces the "no webcam bubble" non-goa
 - CAM-4: in Camera mode the camera fills the output frame (fit with black bars, never stretched), at the chosen quality. Microphone works as in other modes. No system audio.
 - CAM-5: like Zoom, the round camera on the page is mirrored by default so it feels like a mirror. A flip button in its hover pill turns mirroring off, and the choice is remembered (`mirrorCamera`). Camera mode records the camera as it is, not mirrored.
 
-## 4. The round camera on the page (Screenity style)
+## 4. The round camera on the page
 
 - BUB-1: when a camera is selected and the mode is Tab or Screen, the toolbar panel shows a round camera on the current page. It is shown before recording and stays during and after.
 - BUB-2: it is an extension iframe (`camera.html`) injected with `scripting`, 200 px wide, 4 px white border, circular, soft shadow, highest z-index below the panel, no mirroring, object-fit cover.
 - BUB-3: drag by pressing anywhere on the circle. It follows the pointer with no lag, stays fully inside the window, and keeps its place until the page reloads.
 - BUB-4: the last position is remembered (`bubblePagePos`) and used the next time it is shown. The default is the bottom left, 24 px from the edges.
-- BUB-5: hovering the circle fades in the same two controls Screenity has, with the same look. A small dark blurred pill at the top left holds a thin cross "Turn camera off": it removes the circle and sets the panel's camera to "No camera". A square-ish grip at the bottom right (resize arrows) resizes the circle by dragging, from 120 to 480 px, and the size is remembered (`bubbleSize`). Both controls are keyboard reachable and show while focused.
+- BUB-5: hovering the circle fades in two small controls. A small dark blurred pill at the top left holds a thin cross "Turn camera off": it removes the circle and sets the panel's camera to "No camera". A square-ish grip at the bottom right (resize arrows) resizes the circle by dragging, from 120 to 480 px, and the size is remembered (`bubbleSize`). Both controls are keyboard reachable and show while focused.
 - BUB-6: choosing "No camera", or Camera mode, removes it. Opening the panel on another tab moves it to that tab (one bubble at a time).
 - BUB-7: it plays the camera at 640x480, 30 fps. It uses its own stream, so the recorder does not composite or re-encode it.
 - BUB-8: it is recorded because it is part of the page. It is not drawn into the video by the recorder, so there is no double circle and no extra CPU.
@@ -107,5 +107,5 @@ Not automatable, so manual only (section 9): a real camera, tab or screen captur
 
 ## 11. Decisions and trade-offs
 
-- The bubble is on the page, not composited by the recorder. This is how Screenity does it, it removes the lag from per-frame compositing, and it makes dragging direct. The cost is the limits in BUB-9.
+- The bubble is on the page, not composited by the recorder. It removes the lag from per-frame compositing, and it makes dragging direct. The cost is the limits in BUB-9.
 - An earlier version drew the circle into every frame and let you place it from the panel. It lagged and felt indirect, so it was removed.

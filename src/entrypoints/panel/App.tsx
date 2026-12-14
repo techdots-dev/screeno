@@ -313,7 +313,7 @@ export function App() {
     }
   }
 
-  // The round camera lives on the page itself, like Screenity. Drag it where you want it.
+  // The round camera lives on the page itself. Drag it where you want it.
   const hasSession = session !== null;
   useEffect(() => {
     if (hasSession) return;

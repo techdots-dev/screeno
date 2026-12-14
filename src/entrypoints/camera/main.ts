@@ -1,5 +1,5 @@
 /**
- * The round camera shown on the page (like Screenity). It lives in an iframe that the page script
+ * The round camera shown on the page. It lives in an iframe that the page script
  * moves, so it is part of what a tab or screen recording sees. This page only plays the camera
  * and reports drag movement to the page.
  */
@@ -53,7 +53,7 @@ drag.addEventListener('pointerdown', (e) => {
   drag.addEventListener('pointerup', up);
   drag.addEventListener('pointercancel', up);
 });
-// Turning the camera off here also sets the panel's camera to "No camera", like Screenity.
+// Turning the camera off here also sets the panel's camera to "No camera".
 document.getElementById('close')!.addEventListener('click', () => {
   void chrome.storage.local.set({ cameraDeviceId: '' });
   parent.postMessage({ screeno: 'close' }, '*');

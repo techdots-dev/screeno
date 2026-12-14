@@ -58,7 +58,7 @@ which needs a click for the picker). Change it on `chrome://extensions/shortcuts
 
 ### The round camera
 
-With a camera selected in Tab or Screen mode, a round live video appears on the page, like Screenity.
+With a camera selected in Tab or Screen mode, a round live video appears on the page.
 
 - **Drag** it anywhere, before or during recording. It remembers where you put it.
 - Hover it for two controls: a **cross** turns the camera off, and a **grip** at the bottom right resizes it.

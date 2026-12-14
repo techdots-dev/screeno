@@ -1,5 +1,5 @@
 /**
- * The round camera, injected into the current page as an extension iframe (like Screenity).
+ * The round camera, injected into the current page as an extension iframe.
  * Because it is on the page, a tab or full screen recording sees it with no extra compositing,
  * and dragging it is smooth. It stays on the tab where it was shown.
  */

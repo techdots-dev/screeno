@@ -9,8 +9,7 @@ and discussions, agrees to:
 - Not harass, insult, or discriminate against anyone, and not share other people's private information.
 
 Maintainers may edit, hide or remove comments, close issues and pull requests, and block people who break these
-rules. To report a problem, email the maintainers at the address on the Techdots GitHub organization page, or open a
-private security advisory on the repository.
+rules.
 
 This text is adapted from the spirit of the Contributor Covenant, version 2.1
 (https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
