@@ -11,13 +11,17 @@ import {
 } from '@/lib/format';
 
 describe('badgeText', () => {
-  it('counts seconds up to 999, then minutes, then hours', () => {
+  it('counts seconds, then minutes after 60 s, then hours and minutes after an hour', () => {
     expect(badgeText(0)).toBe('0');
     expect(badgeText(59)).toBe('59');
-    expect(badgeText(999)).toBe('999');
+    expect(badgeText(60)).toBe('1m');
+    expect(badgeText(999)).toBe('16m');
     expect(badgeText(1020)).toBe('17m');
     expect(badgeText(3599)).toBe('59m');
-    expect(badgeText(7300)).toBe('2h');
+    expect(badgeText(3600)).toBe('1h00');
+    expect(badgeText(3900)).toBe('1h05');
+    expect(badgeText(7300)).toBe('2h01');
+    expect(badgeText(36_000)).toBe('10h');
   });
 });
 
