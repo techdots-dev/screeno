@@ -59,6 +59,26 @@ export function recordingFileName(date: Date, ext: Container): string {
   return `Screeno ${d} ${t}.${ext}`;
 }
 
+/**
+ * A safe file name for the Downloads folder from what the user typed: no folders or characters
+ * that Windows refuses, no leading or trailing dots, no doubled extension. Returns null when
+ * nothing usable is left.
+ */
+export function cleanFileName(input: string, ext: Container): string | null {
+  let base = input
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (base.toLowerCase().endsWith(`.${ext}`)) base = base.slice(0, -(ext.length + 1));
+  base = base
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .slice(0, 120)
+    .trim();
+  if (!base || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(base)) return null;
+  return `${base}.${ext}`;
+}
+
 /** Toolbar badge text: 1-999 as seconds, then minutes ("17m"), then hours ("2h"). */
 export function badgeText(elapsedSeconds: number): string {
   const s = Math.max(0, Math.floor(elapsedSeconds));

@@ -24,6 +24,8 @@ export interface BackgroundApi {
   resume: { req: Record<string, never>; res: { ok: boolean } };
   'save-recording': { req: { id: string }; res: { ok: boolean; error?: string } };
   'delete-recording': { req: { id: string }; res: { ok: boolean } };
+  /** Give a saved recording a new name in Downloads. */
+  'rename-recording': { req: { id: string; name: string }; res: { ok: boolean; error?: string } };
   'show-in-folder': { req: { id: string }; res: { ok: boolean } };
   /** Show or hide the round camera on the page you are on. */
   'camera-bubble': { req: { show: boolean }; res: { ok: boolean } };
