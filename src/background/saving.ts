@@ -8,10 +8,11 @@ import {
   getRecording,
   listRecordings,
   removeRecording,
+  updateHistory,
   updateRecording,
 } from '@/lib/recordings';
 import { privateFileName, type RecordingMeta } from '@/lib/types';
-import { recordingFileName } from '@/lib/format';
+import { cleanFileName, recordingFileName } from '@/lib/format';
 import {
   closeOffscreenIfIdle,
   ensureOffscreen,
@@ -101,6 +102,86 @@ export async function saveRecording(id: string): Promise<{ ok: boolean; error?: 
     await closeOffscreenIfIdle();
     await refreshIcon();
     return { ok: false, error: String(e) };
+  }
+}
+
+/** Waits until the browser says a download is finished or has failed. */
+function downloadSettled(id: number): Promise<chrome.downloads.DownloadItem | undefined> {
+  return new Promise((resolve) => {
+    const check = async () => {
+      const [item] = await chrome.downloads.search({ id });
+      if (!item || item.state !== 'in_progress') {
+        chrome.downloads.onChanged.removeListener(on);
+        clearTimeout(timer);
+        resolve(item);
+        return true;
+      }
+      return false;
+    };
+    const on = (d: chrome.downloads.DownloadDelta) => {
+      if (d.id === id && d.state) void check();
+    };
+    const timer = setTimeout(() => {
+      chrome.downloads.onChanged.removeListener(on);
+      resolve(undefined);
+    }, 10 * 60_000);
+    chrome.downloads.onChanged.addListener(on);
+    void check();
+  });
+}
+
+/**
+ * The browser cannot rename a finished download, so the kept copy is saved again under the new
+ * name and the old file is removed only once the new one is complete. Only possible while the
+ * kept copy exists, which is as long as the recording page is open.
+ */
+export async function renameRecording(
+  id: string,
+  typed: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const meta = await getRecording(id);
+  if (!meta || meta.status !== 'saved' || meta.downloadId === undefined) {
+    return { ok: false, error: 'Rename works once the video is saved.' };
+  }
+  const name = cleanFileName(typed, meta.ext);
+  if (!name) return { ok: false, error: 'Type a name for the video.' };
+  if (name === meta.name) return { ok: true };
+  const fileName = privateFileName(meta);
+  if (!(await getFileByName(fileName))) {
+    return { ok: false, error: 'The kept copy is gone, so rename the file in Downloads instead.' };
+  }
+  const oldId = meta.downloadId;
+  holdOffscreen();
+  try {
+    await ensureOffscreen();
+    const made = await sendToRecorder('rec-make-url', { fileName });
+    if (!made.ok || !made.url) throw new Error(made.error ?? 'Could not prepare the file.');
+    const newId = await chrome.downloads.download({
+      url: made.url,
+      filename: name,
+      saveAs: false,
+      conflictAction: 'uniquify',
+    });
+    const done = await downloadSettled(newId);
+    if (!done || done.state !== 'complete') {
+      await chrome.downloads.erase({ id: newId }).catch(() => {});
+      return { ok: false, error: 'The new copy could not be saved, so the name is unchanged.' };
+    }
+    // The browser may add a number if the name is taken. Show what is really on disk.
+    const onDisk = done.filename.split(/[\\/]/).pop() ?? '';
+    const finalName = /\.(mp4|webm)$/i.test(onDisk) ? onDisk : name;
+    await chrome.downloads.removeFile(oldId).catch(() => {});
+    await chrome.downloads.erase({ id: oldId }).catch(() => {});
+    await updateRecording(id, { name: finalName, downloadId: newId });
+    await updateHistory(id, { name: finalName, downloadId: newId });
+    return { ok: true };
+  } catch (e) {
+    void logError('rename', e);
+    return { ok: false, error: 'Could not rename the video.' };
+  } finally {
+    releaseOffscreen();
+    await revokeUrl(fileName);
+    await closeOffscreenIfIdle();
   }
 }
 

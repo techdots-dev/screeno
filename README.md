@@ -101,6 +101,8 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
 - Drag the panel by the grip at the top left. It remembers its place.
 - **Record** tab: what you are about to record. **Your videos** tab: every recording made with Screeno, with Preview and
   Show in folder. **Settings** (gear icon): video quality and appearance.
+- On the page that opens after a recording, the pencil beside the name renames the video in Downloads (it saves a
+  copy under the new name, then removes the old file). **All recordings** and **Settings** are at the top right.
 - **Settings > Video quality:** 720p, 1080p (default), 1440p or 4K, always 30 fps. Higher quality means bigger files and
   more CPU.
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   badgeText,
+  cleanFileName,
   gbPerHour,
   QUALITIES,
   fitRect,
@@ -80,4 +81,20 @@ describe('quality', () => {
     expect(QUALITIES['4k'].videoBps).toBeGreaterThan(QUALITIES['1080p'].videoBps);
   });
   it('estimates about 3.7 GB per hour at 1080p', () => expect(gbPerHour('1080p')).toBe('3.7'));
+});
+
+describe('cleanFileName', () => {
+  it('keeps a plain name and adds the extension', () => {
+    expect(cleanFileName('Weekly sync', 'mp4')).toBe('Weekly sync.mp4');
+    expect(cleanFileName('Weekly sync.mp4', 'mp4')).toBe('Weekly sync.mp4');
+  });
+  it('removes folders and characters Windows refuses', () => {
+    expect(cleanFileName('a/b\\c:d*e?f"g<h>i|j', 'webm')).toBe('a b c d e f g h i j.webm');
+    expect(cleanFileName('  ..hidden.. ', 'mp4')).toBe('hidden.mp4');
+  });
+  it('refuses empty and reserved names, and caps the length', () => {
+    expect(cleanFileName('  /// ', 'mp4')).toBeNull();
+    expect(cleanFileName('CON', 'mp4')).toBeNull();
+    expect(cleanFileName('x'.repeat(300), 'mp4')).toBe(`${'x'.repeat(120)}.mp4`);
+  });
 });

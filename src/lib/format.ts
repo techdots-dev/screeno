@@ -60,6 +60,26 @@ export function recordingFileName(date: Date, ext: Container): string {
 }
 
 /**
+ * A safe file name for the Downloads folder from what the user typed: no folders or characters
+ * that Windows refuses, no leading or trailing dots, no doubled extension. Returns null when
+ * nothing usable is left.
+ */
+export function cleanFileName(input: string, ext: Container): string | null {
+  let base = input
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (base.toLowerCase().endsWith(`.${ext}`)) base = base.slice(0, -(ext.length + 1));
+  base = base
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .slice(0, 120)
+    .trim();
+  if (!base || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(base)) return null;
+  return `${base}.${ext}`;
+}
+
+/**
  * Toolbar badge text (about four characters fit): seconds up to 59, then minutes
  * ("17m"), then hours with minutes ("1h05") because meetings often pass an hour,
  * and just hours ("10h") once that no longer fits. Stateless, so it reads the
