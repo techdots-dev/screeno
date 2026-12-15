@@ -5,8 +5,13 @@ import { openCamera, openCapture, openDisplay, openMicrophone } from '@/lib/capt
 import { describeCaptureError } from '@/lib/capturable';
 import { DEFAULT_QUALITY, QUALITIES, pickMimeType } from '@/lib/format';
 import { getFileByName } from '@/lib/opfs';
+import { installErrorLog, logError } from '@/lib/diagnostics';
+import type { TranscribeOut } from '@/lib/transcribe-protocol';
+
+installErrorLog('recorder');
 
 let core: RecorderCore | null = null;
+const transcribing = new Set<string>();
 let currentId = '';
 let timer: ReturnType<typeof setInterval> | null = null;
 let ended = false;
@@ -69,6 +74,7 @@ listenRecorder({
       monitorAudio: m.mode === 'tab',
       quality: m.quality,
       micStream: mic,
+      pcmFileName: m.transcribe ? `${m.id}.pcm` : undefined,
       onSourceEnded: () => end('source-ended'),
       onError: () => end('write-error'),
     });
@@ -121,6 +127,47 @@ listenRecorder({
     const u = urls.get(m.fileName);
     if (u) URL.revokeObjectURL(u);
     urls.delete(m.fileName);
+    return { ok: true };
+  },
+  'rec-transcribe': (m) => {
+    if (transcribing.has(m.id)) return { ok: true };
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('../../workers/transcribe.ts', import.meta.url), {
+        type: 'module',
+      });
+    } catch (e) {
+      void logError('transcript', e);
+      return { ok: false };
+    }
+    transcribing.add(m.id);
+    const stop = () => {
+      worker.terminate();
+      transcribing.delete(m.id);
+    };
+    worker.onmessage = (e: MessageEvent<TranscribeOut>) => {
+      const out = e.data;
+      if (out.type === 'progress') {
+        void sendToBackground('transcribe-update', {
+          id: m.id,
+          progress: out.progress,
+          segments: out.segments,
+        });
+      } else if (out.type === 'done') {
+        stop();
+        void sendToBackground('transcribe-done', { id: m.id, segments: out.segments });
+      } else {
+        stop();
+        void logError('transcript', out.message);
+        void sendToBackground('transcribe-done', { id: m.id, segments: [], error: out.message });
+      }
+    };
+    worker.onerror = (e) => {
+      stop();
+      void logError('transcript', e.message);
+      void sendToBackground('transcribe-done', { id: m.id, segments: [], error: e.message });
+    };
+    worker.postMessage({ type: 'run', fileName: `${m.id}.pcm`, language: m.language });
     return { ok: true };
   },
   'rec-ping': () => ({ ok: true }),

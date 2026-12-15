@@ -51,3 +51,30 @@ export interface HistoryEntry {
   bytes: number;
   downloadId: number;
 }
+
+/** One line of a transcript. Times are seconds from the start of the video. */
+export interface Segment {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/**
+ * idle: the sound was kept and nobody has asked for a transcript yet. waiting: asked, queued.
+ * working: being written. done: ready. none: no speech to write down.
+ * failed: could not be made (the video is not affected).
+ */
+export type TranscriptStatus = 'idle' | 'waiting' | 'working' | 'done' | 'none' | 'failed';
+
+export interface Transcript {
+  id: string;
+  status: TranscriptStatus;
+  /** 0 to 1 while working. */
+  progress: number;
+  segments: Segment[];
+  error?: string;
+  /** The .txt file next to the video has been written. */
+  fileSaved?: boolean;
+  /** Language asked for. Empty or missing means the saved default. */
+  language?: string;
+}

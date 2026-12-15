@@ -22,19 +22,20 @@
   ],
   "type": "module",
   "scripts": {
-    "dev": "wxt",
-    "build": "wxt build",
-    "zip": "wxt zip",
+    "dev": "node scripts/copy-ort.mjs && wxt",
+    "build": "node scripts/copy-ort.mjs && wxt build",
+    "zip": "node scripts/copy-ort.mjs && wxt zip",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "postinstall": "wxt prepare",
-    "release": "rm -f .output/*.zip && wxt zip && mkdir -p releases && cp .output/screeno-*-chrome.zip releases/screeno-chrome.zip"
+    "postinstall": "wxt prepare && node scripts/copy-ort.mjs",
+    "release": "node scripts/copy-ort.mjs && rm -f .output/*.zip && wxt zip && mkdir -p releases && cp .output/screeno-*-chrome.zip releases/screeno-chrome.zip"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@radix-ui/react-slot": "^1.5.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

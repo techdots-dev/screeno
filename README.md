@@ -4,7 +4,9 @@ Record a browser tab, your screen, or just your camera, with sound, for as long 
 disk while it records and saves the finished video to your Downloads folder when you stop. It works in **Chrome** and
 **Brave**.
 
-Everything stays on your computer: no account, no uploads, no analytics, no remote code, no network calls.
+Everything stays on your computer: no account, no uploads, no analytics, no remote code. After each recording Screeno
+also writes a **transcript** for you, on its own. Its only network request is a one-time download of the speech model
+for that (about 140 MB, see [PRIVACY.md](PRIVACY.md)).
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/techdots-dev/screeno)](https://github.com/techdots-dev/screeno/releases/latest) [![CI](https://github.com/techdots-dev/screeno/actions/workflows/ci.yml/badge.svg)](https://github.com/techdots-dev/screeno/actions/workflows/ci.yml)
 
@@ -110,12 +112,36 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
   | 4K      | 3840x2160 | 32 Mbps       | 14.5 GB        |
 
 - **Settings > Appearance:** System, Light or Dark.
+- **Settings > Transcripts:** on by default. Switch it off if you do not want them.
+- **Settings > Something wrong?** Report a problem (see below).
 
 ### The recording page
 
 Opens after you stop, or from "Your videos" in the panel. It plays the video and lists everything Screeno recorded:
 Preview, Show in folder, Remove from the list, Delete the file, and Delete all. If a recording was interrupted (the
 browser closed or crashed), it is listed under **Needs attention** with **Recover and save**.
+
+### Transcripts
+
+Nothing to click. When you stop a recording that has sound, Screeno writes down what was said, in the background:
+
+- The recording page shows "Writing the transcript" with a progress bar, then the text with times. Click a time to jump
+  to that moment in the video. You can close the page. It keeps going.
+- A `.txt` with the same name as the video is saved to your Downloads folder, where the video went. On the recording page you can also copy the
+  text or download `.srt` and `.vtt` subtitles.
+- In **Your videos** (panel) and on the recordings page, finished transcripts can be copied or opened later.
+- It runs on your computer, so audio and text are never uploaded. The very first transcript takes longer because the
+  speech model (about 140 MB) is downloaded once and then kept. If that fails (for example, you are offline), Screeno
+  tries again on its own later, and the video is never affected.
+- It uses Whisper base, which handles many languages automatically. Clear speech works best. Long recordings take a
+  while: expect roughly the length of the recording on a typical laptop. Silent recordings get no transcript.
+
+### Something went wrong?
+
+Screeno keeps a small log of its own errors on your computer (nothing is sent anywhere). In **Settings**, press
+**Report a problem**: GitHub opens with a report already filled in (version, browser, system, recent errors, no
+personal data). Read it, add what you were doing, and press submit. The copy button next to it puts the same details on
+your clipboard.
 
 ## What it records
 
@@ -128,7 +154,7 @@ browser closed or crashed), it is listed under **Needs attention** with **Recove
 
 ## Permissions
 
-Screeno asks for only what it uses. It has no access to any website's content and makes no network requests.
+Screeno asks for only what it uses. It has no access to any website's content. Its only network request is the one-time speech model download for transcripts.
 
 | Permission       | Why                                                          |
 | ---------------- | ------------------------------------------------------------ |
@@ -151,6 +177,7 @@ Screeno asks for only what it uses. It has no access to any website's content an
 | The round camera is missing from my video         | You shared a different window than the one it is on, or you are on a browser page. Share the whole screen or record that tab. |
 | The video stutters with the camera on             | Lower the quality in Settings. 4K with a camera is the heaviest case.                                                         |
 | I closed the browser mid-recording                | Open the recording page: the recording is under Needs attention with Recover and save.                                        |
+| A transcript says "could not be made yet"         | The speech model could not be downloaded, usually because you are offline. Screeno retries on its own, or press Try now.      |
 | Old errors on the extensions page                 | Click Clear all. They can be left from an earlier version.                                                                    |
 
 ## Build from source (optional)
@@ -165,6 +192,7 @@ npm run release    # builds the zip and copies it to releases/screeno-chrome.zip
 npm run zip        # just the zip, in .output
 npm run typecheck && npm run lint && npm run format:check
 npm run test:e2e   # Playwright end-to-end tests, needs `npx playwright install chromium` and a prior build
+SCREENO_TRANSCRIBE_E2E=1 npx playwright test transcript   # also tests real transcripts (downloads the model once)
 ```
 
 Load `.output/chrome-mv3` (or `.output/chrome-mv3-dev` while developing, which reloads itself) with Load unpacked as
@@ -176,7 +204,9 @@ To publish a new version, see `RELEASING.md`. Design notes are in `DECISIONS.md`
 
 End-to-end tests (`npm run test:e2e`) load the built extension in Chromium: the panel in light and dark, settings,
 the Camera tab, the recording page and list, Recover and save, crash recovery, Delete, no network requests, axe
-accessibility checks and keyboard order. `npm test` runs a few unit tests for formatting and the recordings index.
+accessibility checks and keyboard order, and the Settings switches and Report a problem. Two extra tests record real
+speech through the real extension and check the transcript and the saved `.txt`. They need the internet once, so they
+run only with `SCREENO_TRANSCRIBE_E2E=1`. `npm test` runs a few unit tests for formatting and the recordings index.
 
 Real tab and screen capture, a real camera and dragging over a real page cannot run in Playwright's Chromium, so they
 are checked by hand with the list below.

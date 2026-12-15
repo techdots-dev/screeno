@@ -12,9 +12,23 @@ import {
 } from '@/lib/recordings';
 import { privateFileName, type RecordingMeta } from '@/lib/types';
 import { recordingFileName } from '@/lib/format';
-import { closeOffscreenIfIdle, ensureOffscreen, revokeUrl } from './offscreen';
+import {
+  closeOffscreenIfIdle,
+  ensureOffscreen,
+  holdOffscreen,
+  releaseOffscreen,
+  revokeUrl,
+} from './offscreen';
 import { showIdle, showSaving } from './icon';
 import { getSession } from '@/lib/storage';
+import { getTranscript } from '@/lib/transcripts';
+import { logError } from '@/lib/diagnostics';
+import {
+  discardTranscript,
+  enqueueTranscript,
+  resumeTranscripts,
+  saveTranscriptFile,
+} from './transcribe';
 
 export const recordingPageUrl = (id?: string) =>
   chrome.runtime.getURL(id ? `recording.html?id=${id}` : 'recording.html');
@@ -31,11 +45,22 @@ export async function saveRecording(id: string): Promise<{ ok: boolean; error?: 
   if (!meta) return { ok: false, error: 'Recording not found.' };
   const fileName = privateFileName(meta);
   const file = await getFileByName(fileName);
+  // A recovered recording never got its transcript queued, because it never stopped normally.
   if (!file) {
     await updateRecording(id, { status: 'failed', error: 'The recording file is missing.' });
     await refreshIcon();
     return { ok: false, error: 'The recording file is missing.' };
   }
+  // Only the first save of a recovered recording starts its transcript. A retry must not reset it.
+  if (meta.status === 'interrupted' && !(await getTranscript(id))) {
+    void enqueueTranscript(id).catch((e) => logError('transcript', e));
+  }
+  holdOffscreen();
+  let held = true;
+  const release = () => {
+    if (held) releaseOffscreen();
+    held = false;
+  };
   try {
     await ensureOffscreen();
     const made = await sendToRecorder('rec-make-url', { fileName });
@@ -53,6 +78,7 @@ export async function saveRecording(id: string): Promise<{ ok: boolean; error?: 
       neededBytes: undefined,
       bytes: file.size,
     });
+    release();
     await showSaving();
     // A small file can finish before its id was stored above, and that event was then dropped.
     const [now] = await chrome.downloads.search({ id: downloadId });
@@ -65,10 +91,12 @@ export async function saveRecording(id: string): Promise<{ ok: boolean; error?: 
     }
     return { ok: true };
   } catch (e) {
+    void logError('save', e);
     await updateRecording(id, {
       status: 'failed',
       error: String(e instanceof Error ? e.message : e),
     });
+    release();
     await revokeUrl(fileName);
     await closeOffscreenIfIdle();
     await refreshIcon();
@@ -98,6 +126,7 @@ export async function onDownloadChanged(d: chrome.downloads.DownloadDelta) {
       bytes: meta.bytes,
       downloadId: d.id,
     });
+    void saveTranscriptFile(meta.id);
   } else {
     const code = d.error?.current ?? '';
     if (code === 'FILE_NO_SPACE') {
@@ -143,6 +172,7 @@ export async function deleteRecording(id: string) {
   await revokeUrl(privateFileName(meta));
   await deleteFileByName(privateFileName(meta));
   await removeRecording(id);
+  if (!(await listHistory()).some((h) => h.id === id)) await discardTranscript(id);
   await closeOffscreenIfIdle();
   await refreshIcon();
 }
@@ -160,6 +190,7 @@ export async function removeFromHistory(id: string, deleteFile: boolean) {
   if (entry && deleteFile) await chrome.downloads.removeFile(entry.downloadId).catch(() => {});
   if (entry && deleteFile) await chrome.downloads.erase({ id: entry.downloadId }).catch(() => {});
   await removeHistory(id);
+  await discardTranscript(id);
 }
 
 /** FR-13: on browser start, live recordings become interrupted, finished ones are cleaned up. */
@@ -226,6 +257,7 @@ async function reconcile() {
   }
   await cleanupSaved();
   await refreshIcon();
+  await resumeTranscripts();
 }
 
 export async function deleteAllFiles(): Promise<number> {

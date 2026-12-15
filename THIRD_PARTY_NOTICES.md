@@ -2,16 +2,21 @@
 
 Screeno is MIT licensed (see `LICENSE`). It is built with these open source packages. Each keeps its own license.
 
-| Package                                                | License    |
-| ------------------------------------------------------ | ---------- |
-| React, React DOM                                       | MIT        |
-| Radix UI (`radix-ui`)                                  | MIT        |
-| Sonner                                                 | MIT        |
-| Tailwind CSS, tailwind-merge, tw-animate-css           | MIT        |
-| clsx                                                   | MIT        |
-| class-variance-authority                               | Apache-2.0 |
-| lucide-react (icons)                                   | ISC        |
-| shadcn/ui components (copied into `src/components/ui`) | MIT        |
+| Package                                                                    | License    |
+| -------------------------------------------------------------------------- | ---------- |
+| React, React DOM                                                           | MIT        |
+| Radix UI (`radix-ui`)                                                      | MIT        |
+| Sonner                                                                     | MIT        |
+| Tailwind CSS, tailwind-merge, tw-animate-css                               | MIT        |
+| clsx                                                                       | MIT        |
+| class-variance-authority                                                   | Apache-2.0 |
+| lucide-react (icons)                                                       | ISC        |
+| shadcn/ui components (copied into `src/components/ui`)                     | MIT        |
+| Transformers.js (`@huggingface/transformers`)                              | Apache-2.0 |
+| ONNX Runtime Web (`onnxruntime-web`, its WebAssembly files ship in `ort/`) | MIT        |
+
+The transcript model is `onnx-community/whisper-base`, a conversion of OpenAI Whisper base (Apache-2.0 on Hugging Face,
+MIT upstream). It is not shipped inside the extension. It is downloaded once, on first use.
 
 Build and test tools (WXT, Vite, TypeScript, ESLint, Prettier, Vitest, Playwright, axe-core) are development
 dependencies and are not shipped inside the extension.

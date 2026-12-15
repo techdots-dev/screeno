@@ -1,4 +1,6 @@
 import { listenBackground } from '@/lib/messages';
+import { installErrorLog } from '@/lib/diagnostics';
+import { onTranscribeDone, onTranscribeUpdate, requestTranscript } from '@/background/transcribe';
 import { getSession } from '@/lib/storage';
 import { openPanel } from '@/background/panel';
 import { setCameraBubble } from '@/background/camera-bubble';
@@ -28,6 +30,7 @@ import {
 export default defineBackground({
   type: 'module',
   main() {
+    installErrorLog('background');
     listenBackground({
       start: (m) => startRecording(m),
       stop: () => stopRecording(),
@@ -49,6 +52,15 @@ export default defineBackground({
         await removeFromHistory(m.id, m.deleteFile);
         return { ok: true };
       },
+      'transcribe-update': async (m) => {
+        await onTranscribeUpdate(m.id, m.progress, m.segments);
+        return { ok: true };
+      },
+      'transcribe-done': async (m) => {
+        await onTranscribeDone(m.id, m.segments, m.error);
+        return { ok: true };
+      },
+      'transcribe-request': async (m) => ({ ok: await requestTranscript(m.id, m.language) }),
       tick: async (m) => {
         await onTick(m.id, m.elapsedMs, m.bytes);
         return { ok: true };

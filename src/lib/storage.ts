@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_QUALITY, type Quality } from './format';
 import type { Theme } from './theme';
-import type { HistoryEntry, Mode, RecordingMeta, Session } from './types';
+import type { LoggedError } from './diagnostics';
+import type { HistoryEntry, Mode, RecordingMeta, Session, Transcript } from './types';
 
 /** Typed wrapper over chrome.storage. No state library. */
 export interface LocalSchema {
@@ -12,8 +13,14 @@ export interface LocalSchema {
   cameraDeviceId: string;
   quality: Quality;
   theme: Theme;
+  /** Write a transcript after every recording without being asked. Off: only when requested. */
+  autoTranscripts: boolean;
+  /** Language spoken in recordings. "" means the browser's language, "auto" lets the model detect it. */
+  transcriptLanguage: string;
   recordings: RecordingMeta[];
   history: HistoryEntry[];
+  transcripts: Record<string, Transcript>;
+  errorLog: LoggedError[];
 }
 export interface SessionSchema {
   session: Session | null;
@@ -25,8 +32,12 @@ export const DEFAULTS: LocalSchema = {
   cameraDeviceId: '',
   quality: DEFAULT_QUALITY,
   theme: 'system',
+  autoTranscripts: false,
+  transcriptLanguage: '',
   recordings: [],
   history: [],
+  transcripts: {},
+  errorLog: [],
 };
 
 export async function getLocal<K extends keyof LocalSchema>(key: K): Promise<LocalSchema[K]> {
@@ -74,7 +85,14 @@ function useStored<T>(area: 'local' | 'session', key: string, initial: T, read: 
 
 /** Reads a remembered setting and keeps it in sync across contexts. */
 export function useSetting<
-  K extends 'mode' | 'micDeviceId' | 'cameraDeviceId' | 'quality' | 'theme',
+  K extends
+    | 'mode'
+    | 'micDeviceId'
+    | 'cameraDeviceId'
+    | 'quality'
+    | 'theme'
+    | 'autoTranscripts'
+    | 'transcriptLanguage',
 >(key: K) {
   const [value, ready] = useStored<LocalSchema[K]>('local', key, DEFAULTS[key], () =>
     getLocal(key),
@@ -93,4 +111,10 @@ export function useRecordings() {
 
 export function useHistory() {
   return useStored<HistoryEntry[]>('local', 'history', [], () => getLocal('history'));
+}
+
+export function useTranscripts() {
+  return useStored<Record<string, Transcript>>('local', 'transcripts', {}, () =>
+    getLocal('transcripts'),
+  );
 }

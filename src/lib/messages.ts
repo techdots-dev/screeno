@@ -1,5 +1,5 @@
 import type { Quality } from './format';
-import type { Mode } from './types';
+import type { Mode, Segment } from './types';
 
 /**
  * Every cross-context message is a member of one discriminated union, built from these two maps.
@@ -35,6 +35,18 @@ export interface BackgroundApi {
   'delete-all-held': { req: Record<string, never>; res: { ok: boolean; deleted: number } };
   /** From the recorder, once a second. */
   tick: { req: { id: string; elapsedMs: number; bytes: number }; res: { ok: boolean } };
+  /** From the recorder: the transcript has made progress. */
+  'transcribe-update': {
+    req: { id: string; progress: number; segments: Segment[] };
+    res: { ok: boolean };
+  };
+  /** From the recorder: the transcript is finished, or could not be made. */
+  'transcribe-done': {
+    req: { id: string; segments: Segment[]; error?: string };
+    res: { ok: boolean };
+  };
+  /** Write the transcript of a recording now (or try a failed one again). */
+  'transcribe-request': { req: { id: string; language?: string }; res: { ok: boolean } };
   /** From the recorder: the source ended on its own, or the recording must stop. */
   'recorder-ended': {
     req: { id: string; reason: 'source-ended' | 'write-error' };
@@ -68,6 +80,8 @@ export interface RecorderApi {
       micDeviceId: string;
       cameraDeviceId: string;
       quality: Quality;
+      /** Also keep the audio for a transcript. */
+      transcribe: boolean;
     };
     res: RecorderStartInfo;
   };
@@ -76,6 +90,8 @@ export interface RecorderApi {
   'rec-resume': { req: { id: string }; res: { ok: boolean } };
   'rec-make-url': { req: { fileName: string }; res: { ok: boolean; url?: string; error?: string } };
   'rec-revoke-url': { req: { fileName: string }; res: { ok: boolean } };
+  /** Starts writing the transcript for a recording. Answers at once. Progress comes back as messages. */
+  'rec-transcribe': { req: { id: string; language: string }; res: { ok: boolean } };
   'rec-ping': { req: Record<string, never>; res: { ok: boolean } };
 }
 

@@ -1,6 +1,8 @@
 import { DiskWriter } from './disk-writer';
 import { AUDIO_BPS, DEFAULT_QUALITY, QUALITIES, type Quality } from './format';
 import { fitVideoTrack, supportsFitVideo } from './fit-video';
+import { Downsampler } from './pcm';
+import { logError } from './diagnostics';
 
 export interface RecorderCoreOptions {
   /** File name in the private file system. */
@@ -10,6 +12,11 @@ export interface RecorderCoreOptions {
   monitorAudio: boolean;
   quality?: Quality;
   micStream?: MediaStream | null;
+  /**
+   * Also keep the mixed audio as 16 kHz mono PCM in this file, for the transcript. Written while
+   * recording so no one has to decode a huge video afterwards. Failure here never stops the recording.
+   */
+  pcmFileName?: string;
   onProgress?: (bytes: number) => void;
   onError?: (message: string) => void;
   /** Fires when the source ends by itself (Stop sharing, tab closed). */
@@ -22,6 +29,8 @@ export interface RecorderCoreOptions {
  */
 export class RecorderCore {
   private writer = new DiskWriter();
+  private pcm: DiskWriter | null = null;
+  private pcmNode: AudioNode | null = null;
   private recorder: MediaRecorder | null = null;
   private ctx: AudioContext | null = null;
   private stopFit: (() => void) | null = null;
@@ -68,14 +77,19 @@ export class RecorderCore {
     // One mixed audio track: captured audio plus optional microphone.
     this.ctx = new AudioContext();
     const dest = this.ctx.createMediaStreamDestination();
+    const inputs: AudioNode[] = [];
     if (source.getAudioTracks().length > 0) {
       const src = this.ctx.createMediaStreamSource(new MediaStream(source.getAudioTracks()));
       src.connect(dest);
       if (this.o.monitorAudio) src.connect(this.ctx.destination);
+      inputs.push(src);
     }
     if (this.o.micStream && this.o.micStream.getAudioTracks().length > 0) {
-      this.ctx.createMediaStreamSource(this.o.micStream).connect(dest);
+      const mic = this.ctx.createMediaStreamSource(this.o.micStream);
+      mic.connect(dest);
+      inputs.push(mic);
     }
+    if (inputs.length > 0 && this.o.pcmFileName) await this.startPcmTap(this.ctx, inputs);
     await this.ctx.resume();
 
     const out = new MediaStream([video, ...dest.stream.getAudioTracks()]);
@@ -98,6 +112,7 @@ export class RecorderCore {
         try {
           await this.pending;
           const bytes = await this.writer.close();
+          await this.closePcm();
           resolve({ bytes, durationMs: this.elapsedMs });
         } catch (err) {
           reject(err);
@@ -144,7 +159,65 @@ export class RecorderCore {
       /* already stopping */
     }
     if (this.opened) await this.writer.close().catch(() => 0);
+    await this.closePcm();
     await this.release();
+  }
+
+  /** Copies the mixed audio to a small 16 kHz mono file. Skips time while paused, like the video. */
+  private async startPcmTap(ctx: AudioContext, inputs: AudioNode[]) {
+    try {
+      const writer = new DiskWriter();
+      await writer.open(this.o.pcmFileName!);
+      this.pcm = writer;
+      const mix = ctx.createGain();
+      for (const n of inputs) n.connect(mix);
+      const down = new Downsampler(ctx.sampleRate);
+      const take = (block: Float32Array) => {
+        if (this.pausedAt) return;
+        const out = down.push(block);
+        if (out.length > 0) writer.writeBuffer(out.buffer as ArrayBuffer);
+      };
+      // The processor only runs when connected onward. A zero gain keeps it silent.
+      const mute = ctx.createGain();
+      mute.gain.value = 0;
+      mute.connect(ctx.destination);
+      let node: AudioNode;
+      try {
+        // On the audio thread, so a busy page cannot make samples go missing.
+        await ctx.audioWorklet.addModule(chrome.runtime.getURL('pcm-worklet.js'));
+        const w = new AudioWorkletNode(ctx, 'pcm-tap', {
+          channelCount: 1,
+          channelCountMode: 'explicit',
+        });
+        w.port.onmessage = (e: MessageEvent<Float32Array>) => take(e.data);
+        node = w;
+      } catch (e) {
+        // Rare. The old way still works, but it is deprecated, so leave a trace for bug reports.
+        void logError('audio-tap', e);
+        const sp = ctx.createScriptProcessor(4096, 1, 1);
+        sp.onaudioprocess = (e) => take(e.inputBuffer.getChannelData(0));
+        node = sp;
+      }
+      mix.connect(node);
+      node.connect(mute);
+      this.pcmNode = node;
+    } catch (e) {
+      // The recording goes on without a transcript. Leave a trace for bug reports.
+      void logError('audio-tap-start', e);
+      const w = this.pcm;
+      this.pcm = null;
+      if (w) await w.close().catch(() => 0);
+    }
+  }
+
+  private async closePcm() {
+    const n = this.pcmNode;
+    this.pcmNode = null;
+    if (n instanceof AudioWorkletNode) n.port.onmessage = null;
+    else if (n) (n as ScriptProcessorNode).onaudioprocess = null;
+    const w = this.pcm;
+    this.pcm = null;
+    if (w) await w.close().catch(() => 0);
   }
 
   private async release() {
