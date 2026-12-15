@@ -18,6 +18,8 @@ export function fitVideoTrack(
   size: { width: number; height: number },
 ): {
   track: MediaStreamTrack;
+  /** Carries on from another source (another tab) in the same video, with no jump in time. */
+  swap: (next: MediaStreamTrack) => Promise<void>;
   stop: () => void;
 } {
   // The output takes the shape of the source (never wider or taller than the chosen quality), so a
@@ -27,44 +29,72 @@ export function fitVideoTrack(
   let ctx: OffscreenCanvasRenderingContext2D | null = null;
   let outW = size.width;
   let outH = size.height;
-  const processor = new MediaStreamTrackProcessor({ track: source } as never);
   const generator = new MediaStreamTrackGenerator({ kind: 'video' });
   const frameDuration = 1_000_000 / OUT_FPS;
   let lastTs = -Infinity;
+  // Each source has its own clock. After a swap, frames continue from where the last one ended.
+  let offset = 0;
+  let lastOut = -frameDuration;
+  let rebase = false;
 
-  const transform = new TransformStream<VideoFrame, VideoFrame>({
-    transform(frame, controller) {
-      try {
-        // Cap at 30 fps: drop frames that arrive sooner than one frame interval.
-        if (frame.timestamp - lastTs < frameDuration * 0.9) return;
-        lastTs = frame.timestamp;
-        if (!canvas || !ctx) {
-          const first = fitRect(frame.displayWidth, frame.displayHeight, size.width, size.height);
-          outW = Math.max(2, first.w - (first.w % 2));
-          outH = Math.max(2, first.h - (first.h % 2));
-          canvas = new OffscreenCanvas(outW, outH);
-          ctx = canvas.getContext('2d', { alpha: false })!;
+  const makeTransform = () =>
+    new TransformStream<VideoFrame, VideoFrame>({
+      transform(frame, controller) {
+        try {
+          if (rebase) {
+            offset = lastOut + frameDuration - frame.timestamp;
+            lastTs = -Infinity;
+            rebase = false;
+          }
+          // Cap at 30 fps: drop frames that arrive sooner than one frame interval.
+          if (frame.timestamp - lastTs < frameDuration * 0.9) return;
+          lastTs = frame.timestamp;
+          if (!canvas || !ctx) {
+            const first = fitRect(frame.displayWidth, frame.displayHeight, size.width, size.height);
+            outW = Math.max(2, first.w - (first.w % 2));
+            outH = Math.max(2, first.h - (first.h % 2));
+            canvas = new OffscreenCanvas(outW, outH);
+            ctx = canvas.getContext('2d', { alpha: false })!;
+          }
+          const r = fitRect(frame.displayWidth, frame.displayHeight, outW, outH);
+          if (r.w !== outW || r.h !== outH) {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, outW, outH);
+          }
+          ctx.drawImage(frame, r.x, r.y, r.w, r.h);
+          lastOut = frame.timestamp + offset;
+          controller.enqueue(new VideoFrame(canvas, { timestamp: lastOut }));
+        } finally {
+          frame.close();
         }
-        const r = fitRect(frame.displayWidth, frame.displayHeight, outW, outH);
-        if (r.w !== outW || r.h !== outH) {
-          ctx.fillStyle = '#000';
-          ctx.fillRect(0, 0, outW, outH);
-        }
-        ctx.drawImage(frame, r.x, r.y, r.w, r.h);
-        controller.enqueue(new VideoFrame(canvas, { timestamp: frame.timestamp }));
-      } finally {
-        frame.close();
-      }
-    },
-  });
+      },
+    });
 
-  const done = processor.readable.pipeThrough(transform).pipeTo(generator.writable);
-  done.catch(() => {});
+  let current = source;
+  const run = (track: MediaStreamTrack) => {
+    const processor = new MediaStreamTrackProcessor({ track } as never);
+    // preventClose: the output track must outlive each source.
+    const p = processor.readable
+      .pipeThrough(makeTransform())
+      .pipeTo(generator.writable, { preventClose: true });
+    p.catch(() => {});
+    return p;
+  };
+  let pipe = run(source);
   return {
     track: generator,
+    swap: async (next) => {
+      const old = current;
+      current = next;
+      rebase = true;
+      old.stop();
+      // The old pipe ends when its track stops. Only then is the output free for the next source.
+      await pipe.catch(() => {});
+      pipe = run(next);
+    },
     stop: () => {
       generator.stop();
-      source.stop();
+      current.stop();
     },
   };
 }

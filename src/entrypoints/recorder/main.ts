@@ -13,6 +13,7 @@ installErrorLog('recorder');
 let core: RecorderCore | null = null;
 const transcribing = new Set<string>();
 let currentId = '';
+let currentQuality = DEFAULT_QUALITY;
 let timer: ReturnType<typeof setInterval> | null = null;
 let ended = false;
 const urls = new Map<string, string>();
@@ -67,6 +68,7 @@ listenRecorder({
       }
     }
     currentId = m.id;
+    currentQuality = m.quality;
     ended = false;
     core = new RecorderCore({
       fileName: `${m.id}.${ext}`,
@@ -104,6 +106,26 @@ listenRecorder({
     core = null;
     const r = await c.stop();
     return { ok: true, ...r };
+  },
+  'rec-switch': async (m) => {
+    if (!core || m.id !== currentId) return { ok: false, error: 'No recording to switch.' };
+    if (!core.canSwitch)
+      return { ok: false, error: 'This browser cannot switch tabs while recording.' };
+    let next: MediaStream;
+    try {
+      next = await openCapture('tab', m.streamId, m.withAudio, QUALITIES[currentQuality]);
+    } catch (e) {
+      void logError('switch-tab', e);
+      return { ok: false, error: 'This page cannot be captured.' };
+    }
+    try {
+      await core.switchSource(next);
+      return { ok: true };
+    } catch (e) {
+      void logError('switch-tab', e);
+      next.getTracks().forEach((t) => t.stop());
+      return { ok: false, error: 'Could not switch the recording.' };
+    }
   },
   'rec-pause': () => {
     core?.pause();

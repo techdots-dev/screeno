@@ -129,6 +129,84 @@ export async function startRecording(req: {
   return { ok: true };
 }
 
+/** A blue "<>" on other tabs while a tab recording runs elsewhere: click to record that tab. */
+const CUES = 'cueTabs';
+
+export async function updateTabCue(tabId: number) {
+  const s = await getSession();
+  const other =
+    s?.mode === 'tab' &&
+    (s.status === 'recording' || s.status === 'paused') &&
+    s.tabId !== null &&
+    s.tabId !== tabId;
+  try {
+    if (other) {
+      await chrome.action.setBadgeText({ tabId, text: '<>' });
+      await chrome.action.setBadgeBackgroundColor({ tabId, color: '#2563eb' });
+      await chrome.action.setTitle({ tabId, title: 'Screeno: click to record this tab instead' });
+      const marked = ((await chrome.storage.session.get(CUES))[CUES] as number[] | undefined) ?? [];
+      if (!marked.includes(tabId)) await chrome.storage.session.set({ [CUES]: [...marked, tabId] });
+    } else {
+      await clearCue(tabId);
+    }
+  } catch {
+    /* the tab is gone */
+  }
+}
+
+async function clearCue(tabId: number) {
+  // A null text puts the tab back to the toolbar's normal badge. Title and colour have no such
+  // reset, so they are set back to what the toolbar uses.
+  await chrome.action.setBadgeText({ tabId, text: null as unknown as string });
+  await chrome.action.setBadgeBackgroundColor({
+    tabId,
+    color: await chrome.action.getBadgeBackgroundColor({}),
+  });
+  await chrome.action.setTitle({
+    tabId,
+    title: chrome.runtime.getManifest().action?.default_title ?? 'Screeno',
+  });
+}
+
+export async function clearTabCues() {
+  const marked = ((await chrome.storage.session.get(CUES))[CUES] as number[] | undefined) ?? [];
+  await chrome.storage.session.remove(CUES);
+  for (const id of marked) await clearCue(id).catch(() => {});
+}
+
+/**
+ * Tab mode: the recording carries on from another tab. Same file, same clock: 0 to 1 min on tab A,
+ * then tab B from there. Needs the toolbar button to have been used on that tab (activeTab).
+ */
+export const switchRecordingTab = (tabId: number): Promise<{ ok: boolean; error?: string }> =>
+  serial(async () => {
+    const s = await getSession();
+    if (s?.mode !== 'tab' || (s.status !== 'recording' && s.status !== 'paused')) {
+      return { ok: false, error: 'There is no tab recording to move.' };
+    }
+    if (s.tabId === tabId) return { ok: true };
+    const tab = await chrome.tabs.get(tabId).catch(() => undefined);
+    if (!tab?.id || !isCapturableUrl(tab.url)) {
+      return { ok: false, error: 'This page cannot be captured. Stay on a normal web page.' };
+    }
+    let streamId: string;
+    try {
+      streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
+    } catch {
+      return { ok: false, error: 'This page cannot be captured.' };
+    }
+    const r = await sendToRecorder('rec-switch', { id: s.id, streamId, withAudio: true });
+    if (!r.ok) return { ok: false, error: r.error ?? 'Could not switch the recording.' };
+    await setSession({ ...s, tabId });
+    await clearTabCues();
+    // The round camera goes along, to the tab that is now recorded.
+    if (s.cameraOn) {
+      await setCameraBubble(false).catch(() => {});
+      await setCameraBubble(true).catch(() => {});
+    }
+    return { ok: true };
+  });
+
 export const pauseRecording = (): Promise<{ ok: boolean }> =>
   serial(async () => {
     const s = await getSession();
@@ -179,6 +257,7 @@ export async function stopRecording(onlyId?: string): Promise<{ ok: boolean }> {
   await setSession(null);
   // The round camera was for this recording. It comes back when the panel is opened again.
   await setCameraBubble(false).catch(() => {});
+  await clearTabCues().catch(() => {});
   await showIdle();
   await chrome.tabs.create({ url: recordingPageUrl(s.id) });
   await saveRecording(s.id);

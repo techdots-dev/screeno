@@ -101,6 +101,11 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
 - Drag the panel by the grip at the top left. It remembers its place.
 - **Record** tab: what you are about to record. **Your videos** tab: every recording made with Screeno, with Preview and
   Show in folder. **Settings** (gear icon): video quality and appearance.
+- **Switching tabs during a Tab recording:** the recording stays on the tab you started on. On any other tab the
+  Screeno button shows a blue `<>`. Click it, then **Record this tab instead**, and the same video carries on from that
+  tab (for example 0 to 1 min on tab A, then tab B from there). The round camera goes along. Clicking the button on
+  the recorded tab still stops the recording. Browsers only allow capturing a tab you have just used the Screeno button
+  on, which is why the switch is a click on the button rather than automatic.
 - On the page that opens after a recording, the pencil beside the name renames the video in Downloads (it saves a
   copy under the new name, then removes the old file). **All recordings** and **Settings** are at the top right.
 - **Settings > Video quality:** 720p, 1080p (default), 1440p or 4K, always 30 fps. Higher quality means bigger files and

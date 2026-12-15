@@ -8,6 +8,7 @@ import {
   ChevronDown,
   FolderOpen,
   FileText,
+  ArrowRightLeft,
   Info,
   Laptop,
   Mic,
@@ -403,6 +404,28 @@ export function App() {
     }
   }
 
+  // A tab recording runs on another tab. This one can take over, in the same video.
+  async function moveHere() {
+    if (tab?.id === undefined) return;
+    setBusy(true);
+    // The panel must not be in the picture of the tab that is about to be recorded.
+    setPanelHidden(true);
+    await new Promise((r) => setTimeout(r, 250));
+    try {
+      const res = await sendToBackground('switch-tab', { tabId: tab.id });
+      if (res.ok) closePanel();
+      else {
+        setPanelHidden(false);
+        toast.error(res.error ?? 'Could not switch the recording.');
+      }
+    } catch {
+      setPanelHidden(false);
+      toast.error('Could not reach the extension. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const act = (type: 'stop' | 'pause' | 'resume') => () =>
     sendToBackground(type, {}).catch(() => toast.error('Could not reach the extension.'));
 
@@ -473,6 +496,17 @@ export function App() {
             {paused ? <Play /> : <Pause />}
           </Button>
         </div>
+        {session.mode === 'tab' && tab?.id !== undefined && session.tabId !== tab.id && (
+          <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3">
+            <p className="text-sm">
+              Recording another tab. It keeps going there until you move it.
+            </p>
+            <Button onClick={moveHere} disabled={busy}>
+              <ArrowRightLeft />
+              Record this tab instead
+            </Button>
+          </div>
+        )}
         {session.micError && (
           <Alert className="rounded-2xl">
             <MicOff />
