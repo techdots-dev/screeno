@@ -60,7 +60,7 @@ export default defineBackground({
         return { ok: true };
       },
       'transcribe-update': async (m) => {
-        await onTranscribeUpdate(m.id, m.progress, m.segments);
+        await onTranscribeUpdate(m.id, m.progress, m.segments, m.etaSeconds);
         return { ok: true };
       },
       'transcribe-done': async (m) => {

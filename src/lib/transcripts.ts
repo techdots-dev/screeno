@@ -94,3 +94,27 @@ export function cleanSegments(raw: Segment[]): Segment[] {
   }
   return out;
 }
+
+/**
+ * How long the rest will take, from the pace so far: `workedSeconds` of audio took `spentSeconds`
+ * of work. Undefined until some audio has been timed. Silent stretches go faster, so this tends to
+ * be a little too high rather than too low.
+ */
+export function estimateSecondsLeft(
+  spentSeconds: number,
+  workedSeconds: number,
+  audioLeftSeconds: number,
+): number | undefined {
+  if (workedSeconds <= 0 || spentSeconds <= 0) return undefined;
+  return Math.max(0, Math.round((spentSeconds / workedSeconds) * audioLeftSeconds));
+}
+
+/** "about 12 min left", "about 1 h 5 min left", "less than a minute left". */
+export function etaLabel(secondsLeft: number): string {
+  if (secondsLeft < 60) return 'less than a minute left';
+  const min = Math.round(secondsLeft / 60);
+  if (min < 60) return `about ${min} min left`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `about ${h} h${m ? ` ${m} min` : ''} left`;
+}

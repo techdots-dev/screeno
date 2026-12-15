@@ -2,7 +2,7 @@
 import { env, pipeline } from '@huggingface/transformers';
 import { OVERLAP_SECONDS, PCM_RATE, SILENCE_RMS, WINDOW_SECONDS } from '@/lib/transcribe-protocol';
 import type { TranscribeIn, TranscribeOut } from '@/lib/transcribe-protocol';
-import { cleanSegments } from '@/lib/transcripts';
+import { cleanSegments, estimateSecondsLeft } from '@/lib/transcripts';
 import type { Segment } from '@/lib/types';
 
 // Speech-to-text runs entirely in this worker, on this computer. The model is downloaded once
@@ -87,6 +87,10 @@ async function run(
   const windows = Math.ceil(totalSamples / windowSamples);
   const segments: Segment[] = [];
   let model: Recognizer | null = null;
+  // Time spent on pieces that were really transcribed (not the model download, not silence), and
+  // how much audio they held. The pace of those pieces predicts the rest.
+  let workedMs = 0;
+  let workedSeconds = 0;
 
   for (let w = 0; w < windows; w++) {
     const from = w * windowSamples;
@@ -102,6 +106,7 @@ async function run(
     // Silence, or less than a second of audio, is skipped. The model invents words for it.
     if (audio.length >= PCM_RATE && rms(audio) >= SILENCE_RMS) {
       model ??= await recognizer(modelName, dtype);
+      const began = performance.now();
       const offset = readFrom / PCM_RATE;
       const opts = {
         return_timestamps: true,
@@ -119,6 +124,8 @@ async function run(
         language = 'auto';
         out = await model(audio, opts);
       }
+      workedMs += performance.now() - began;
+      workedSeconds += (to - from) / PCM_RATE;
       for (const c of out.chunks ?? []) {
         const [s, e] = c.timestamp;
         const start = offset + s;
@@ -127,7 +134,16 @@ async function run(
         segments.push({ start, end: offset + (e ?? s + 2), text: c.text });
       }
     }
-    post({ type: 'progress', progress: (w + 1) / windows, segments: cleanSegments(segments) });
+    post({
+      type: 'progress',
+      progress: (w + 1) / windows,
+      segments: cleanSegments(segments),
+      etaSeconds: estimateSecondsLeft(
+        workedMs / 1000,
+        workedSeconds,
+        (totalSamples - to) / PCM_RATE,
+      ),
+    });
   }
   post({ type: 'done', segments: cleanSegments(segments) });
 }

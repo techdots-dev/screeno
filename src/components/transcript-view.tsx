@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Copy, Download, FileText, RotateCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -13,7 +14,7 @@ import { Progress } from '@/components/ui/progress';
 import { sendToBackground } from '@/lib/messages';
 import { useSetting, useTranscripts } from '@/lib/storage';
 import { LANGUAGES } from '@/lib/transcribe-protocol';
-import { clock, toPlain, toSrt, toText, toVtt } from '@/lib/transcripts';
+import { clock, etaLabel, toPlain, toSrt, toText, toVtt } from '@/lib/transcripts';
 import type { Segment } from '@/lib/types';
 
 function saveAs(name: string, text: string, type: string) {
@@ -34,6 +35,17 @@ export async function copyTranscript(segments: Segment[]) {
   }
 }
 
+/** Counts down to the estimated finish time, once a second. */
+function useSecondsLeft(etaAt?: number): number | undefined {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (etaAt === undefined) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [etaAt]);
+  return etaAt === undefined ? undefined : Math.max(0, (etaAt - now) / 1000);
+}
+
 /** The transcript of one recording: progress while it is written, then the text with times. */
 export function TranscriptView({
   id,
@@ -48,6 +60,7 @@ export function TranscriptView({
   const [all, ready] = useTranscripts();
   const [language, setLanguage] = useSetting('transcriptLanguage');
   const t = all[id];
+  const left = useSecondsLeft(t?.etaAt);
   if (!ready || !t) return null;
 
   return (
@@ -105,8 +118,9 @@ export function TranscriptView({
           />
           <p className="text-muted-foreground text-sm">
             Writing the transcript
-            {t.status === 'working' && t.progress > 0 ? `, ${Math.round(t.progress * 100)}%` : ''}.
-            You can close this page. It keeps going.
+            {t.status === 'working' && t.progress > 0 ? `, ${Math.round(t.progress * 100)}%` : ''}
+            {t.status === 'working' && left !== undefined ? `, ${etaLabel(left)}` : ''}. You can
+            close this page. It keeps going.
           </p>
         </div>
       )}

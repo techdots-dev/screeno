@@ -113,10 +113,19 @@ export async function startNextTranscript(): Promise<void> {
   }
 }
 
-export async function onTranscribeUpdate(id: string, progress: number, segments: Segment[]) {
+export async function onTranscribeUpdate(
+  id: string,
+  progress: number,
+  segments: Segment[],
+  etaSeconds?: number,
+) {
   // Checked and written in one step, so a message that arrives after the transcript finished
   // (or after its recording was deleted) cannot bring it back.
-  await updateWhileWorking(id, { progress, segments });
+  await updateWhileWorking(id, {
+    progress,
+    segments,
+    etaAt: etaSeconds === undefined ? undefined : Date.now() + etaSeconds * 1000,
+  });
 }
 
 export async function onTranscribeDone(id: string, segments: Segment[], error?: string) {
