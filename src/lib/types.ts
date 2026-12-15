@@ -71,6 +71,8 @@ export interface Transcript {
   status: TranscriptStatus;
   /** 0 to 1 while working. */
   progress: number;
+  /** When it should be finished (epoch ms). Missing until the first piece has been timed. */
+  etaAt?: number;
   segments: Segment[];
   error?: string;
   /** The .txt file next to the video has been written. */

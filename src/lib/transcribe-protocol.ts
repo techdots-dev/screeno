@@ -13,7 +13,7 @@ export type TranscribeIn = {
 };
 
 export type TranscribeOut =
-  | { type: 'progress'; progress: number; segments: Segment[] }
+  | { type: 'progress'; progress: number; segments: Segment[]; etaSeconds?: number }
   | { type: 'done'; segments: Segment[] }
   | { type: 'error'; message: string };
 

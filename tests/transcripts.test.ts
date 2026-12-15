@@ -56,3 +56,21 @@ describe('cleanSegments', () => {
     });
   });
 });
+
+import { estimateSecondsLeft, etaLabel } from '@/lib/transcripts';
+
+describe('transcript time left', () => {
+  it('predicts from the pace so far', () => {
+    expect(estimateSecondsLeft(60, 300, 900)).toBe(180);
+    expect(estimateSecondsLeft(60, 300, 0)).toBe(0);
+  });
+  it('says nothing before any audio was timed', () => {
+    expect(estimateSecondsLeft(0, 0, 900)).toBeUndefined();
+  });
+  it('words it for people', () => {
+    expect(etaLabel(20)).toBe('less than a minute left');
+    expect(etaLabel(12 * 60)).toBe('about 12 min left');
+    expect(etaLabel(3900)).toBe('about 1 h 5 min left');
+    expect(etaLabel(7200)).toBe('about 2 h left');
+  });
+});

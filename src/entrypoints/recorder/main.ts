@@ -216,6 +216,7 @@ listenRecorder({
           id: m.id,
           progress: out.progress,
           segments: out.segments,
+          etaSeconds: out.etaSeconds,
         });
       } else if (out.type === 'done') {
         stop();

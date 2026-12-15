@@ -46,7 +46,7 @@ export interface BackgroundApi {
   tick: { req: { id: string; elapsedMs: number; bytes: number }; res: { ok: boolean } };
   /** From the recorder: the transcript has made progress. */
   'transcribe-update': {
-    req: { id: string; progress: number; segments: Segment[] };
+    req: { id: string; progress: number; segments: Segment[]; etaSeconds?: number };
     res: { ok: boolean };
   };
   /** From the recorder: the transcript is finished, or could not be made. */
