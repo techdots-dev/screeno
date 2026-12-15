@@ -3,9 +3,11 @@ import {
   AppWindow,
   Camera,
   CameraOff,
+  Copy,
   GripVertical,
   ChevronDown,
   FolderOpen,
+  FileText,
   Info,
   Laptop,
   Mic,
@@ -13,6 +15,7 @@ import {
   MicOff,
   Monitor,
   Pause,
+  LifeBuoy,
   Play,
   Settings,
   Square,
@@ -38,7 +41,9 @@ import { QUALITIES, gbPerHour, formatBytes, formatElapsed, type Quality } from '
 import { sendToBackground, type StartResult } from '@/lib/messages';
 import { needsAttention } from '@/lib/recordings';
 import { previewFile } from '@/lib/preview';
-import { useHistory, useRecordings, useSession, useSetting } from '@/lib/storage';
+import { useHistory, useRecordings, useSession, useSetting, useTranscripts } from '@/lib/storage';
+import { buildReport, issueUrl } from '@/lib/diagnostics';
+import { copyTranscript } from '@/components/transcript-view';
 import type { Mode } from '@/lib/types';
 
 const NONE = 'none';
@@ -108,6 +113,24 @@ function DragHandle() {
 /** True when shown inside the page by the toolbar button, false in the fallback popup. */
 const EMBEDDED = window.parent !== window;
 
+/** A small extension window that asks for the microphone or camera for Screeno itself. */
+function openPermissionWindow(kind: 'microphone' | 'camera') {
+  void chrome.windows.create({
+    url: chrome.runtime.getURL(
+      kind === 'camera' ? 'permissions.html?kind=camera' : 'permissions.html',
+    ),
+    type: 'popup',
+    width: 440,
+    height: 360,
+    focused: true,
+  });
+}
+
+/** Takes the panel off the screen without closing it. It must not be in the recording. */
+function setPanelHidden(hidden: boolean) {
+  if (EMBEDDED) parent.postMessage({ screeno: hidden ? 'hide' : 'show' }, '*');
+}
+
 function closePanel() {
   if (EMBEDDED) parent.postMessage({ screeno: 'close' }, '*');
   else window.close();
@@ -135,6 +158,7 @@ function CloseButton() {
 function VideosView({ onOpenAll }: { onOpenAll: () => void }) {
   const [history] = useHistory();
   const [recordings] = useRecordings();
+  const [transcripts] = useTranscripts();
   const held = recordings.filter(needsAttention);
   const latest = history;
   return (
@@ -176,8 +200,23 @@ function VideosView({ onOpenAll }: { onOpenAll: () => void }) {
                   </p>
                   <p className="text-muted-foreground truncate text-xs">
                     {formatElapsed(h.durationMs)} - {formatBytes(h.bytes)}
+                    {(transcripts[h.id]?.status === 'working' ||
+                      transcripts[h.id]?.status === 'waiting') &&
+                      ' - writing transcript'}
                   </p>
                 </div>
+                {transcripts[h.id]?.status === 'done' && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="rounded-full"
+                    aria-label={`Copy transcript of ${h.name}`}
+                    title="Copy transcript"
+                    onClick={() => void copyTranscript(transcripts[h.id]?.segments ?? [])}
+                  >
+                    <FileText />
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -226,6 +265,7 @@ export function App() {
   const [camId, setCamId] = useSetting('cameraDeviceId');
   const [quality, setQuality] = useSetting('quality');
   const [theme, setTheme] = useSetting('theme');
+  const [autoTranscripts, setAutoTranscripts] = useSetting('autoTranscripts');
   const [camError, setCamError] = useState<string | null>(null);
   // The permissions window selects a microphone once allowed. Reload the labelled list then.
   useEffect(() => {
@@ -281,8 +321,11 @@ export function App() {
           ? 'No microphone was found.'
           : /dismiss/i.test(err.message)
             ? 'The prompt was closed. Choose Allow microphone access again, then press Allow.'
-            : 'The browser blocked the microphone. Allow it in the address bar or in Site settings, then try again.',
+            : 'This page does not let Screeno ask. A small window will ask instead. Press Allow there.',
       );
+      // The recorder uses Screeno's own permission, not the page's, so ask for exactly that.
+      if (err.name === 'NotAllowedError' && !/dismiss/i.test(err.message))
+        openPermissionWindow('microphone');
     }
   }
 
@@ -308,8 +351,10 @@ export function App() {
       setCamError(
         err.name === 'NotFoundError'
           ? 'No camera was found.'
-          : 'The browser blocked the camera. Allow it in the address bar or in Site settings, then try again.',
+          : 'This page does not let Screeno ask. A small window will ask instead. Press Allow there.',
       );
+      if (err.name === 'NotAllowedError' && !/dismiss/i.test(err.message))
+        openPermissionWindow('camera');
     }
   }
 
@@ -334,6 +379,9 @@ export function App() {
   async function start() {
     setBusy(true);
     setFailure(null);
+    // Out of the way before anything is captured, and long enough for the page to repaint.
+    setPanelHidden(true);
+    await new Promise((r) => setTimeout(r, 250));
     try {
       const res = await sendToBackground('start', {
         mode,
@@ -343,7 +391,9 @@ export function App() {
       });
       if (!res.ok && !res.cancelled) setFailure(res);
       if (res.ok) closePanel();
+      else setPanelHidden(false);
     } catch {
+      setPanelHidden(false);
       toast.error('Could not reach the extension. Try again.');
     } finally {
       setBusy(false);
@@ -528,15 +578,15 @@ export function App() {
               </SelectContent>
             </Select>
             <p className="text-muted-foreground text-xs">
-              About {gbPerHour(quality)} GB per hour at 30 fps. Higher quality makes bigger files
-              and needs more CPU. Sources smaller than the chosen size are not sharpened.
+              About {gbPerHour(quality)} GB per hour. Higher quality means bigger files and more
+              CPU.
             </p>
             <p className="text-muted-foreground text-xs">
               <strong className="text-foreground font-medium">Tip:</strong> for the best, smoothest
-              results use up to 1080p. 1440p and 4K need a fast computer and can stutter.
+              results use up to 1080p. 1440p and 4K need a fast computer.
             </p>
           </div>
-          <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
+          <div className="bg-card flex items-center justify-between gap-3 rounded-2xl border p-3 shadow-sm">
             <Label id="theme-label" className="text-sm font-medium">
               Appearance
             </Label>
@@ -569,6 +619,69 @@ export function App() {
                   <Icon className="size-4" />
                 </button>
               ))}
+            </div>
+          </div>
+          <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <Label id="transcripts-label" className="text-sm font-medium">
+                Transcribe automatically
+              </Label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoTranscripts}
+                aria-labelledby="transcripts-label"
+                onClick={() => void setAutoTranscripts(!autoTranscripts)}
+                className={`focus-visible:ring-ring/50 relative h-6 w-11 shrink-0 rounded-full outline-none transition-colors focus-visible:ring-[3px] ${
+                  autoTranscripts ? 'bg-foreground' : 'bg-muted-foreground/40'
+                }`}
+              >
+                <span
+                  className={`bg-background absolute top-0.5 left-0.5 size-5 rounded-full shadow transition-transform ${
+                    autoTranscripts ? 'translate-x-5' : ''
+                  }`}
+                />
+              </button>
+            </div>
+            <p className="text-muted-foreground text-xs">
+              Off: press Write the transcript on the recording page when you want one. Runs on your
+              computer. Nothing is uploaded.
+            </p>
+          </div>
+          <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
+            <Label className="text-sm font-medium">Something wrong?</Label>
+            <p className="text-muted-foreground text-xs">
+              Nothing is sent by itself. You read the report on GitHub before you send it.
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+                onClick={async () => {
+                  await chrome.tabs.create({ url: issueUrl(await buildReport()) });
+                }}
+              >
+                <LifeBuoy />
+                Report a problem
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-full"
+                aria-label="Copy details"
+                title="Copy details"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(await buildReport());
+                    toast.success('Details copied');
+                  } catch {
+                    toast.error('Could not copy.');
+                  }
+                }}
+              >
+                <Copy />
+              </Button>
             </div>
           </div>
         </div>

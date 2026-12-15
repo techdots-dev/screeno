@@ -1,5 +1,7 @@
 import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
+import { readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
 export default defineConfig({
   srcDir: 'src',
@@ -7,6 +9,20 @@ export default defineConfig({
   // `npm run dev` does not open its own browser. Load .output/chrome-mv3-dev once in Brave and it
   // reloads itself on every change.
   webExt: { disabled: true },
+  hooks: {
+    // The speech engine's files are shipped once, from /ort. The bundler also emits a second copy
+    // of the 27 MB WebAssembly file that nothing uses. Drop it so the download stays small.
+    'build:done': (wxt) => {
+      const assets = join(wxt.config.outDir, 'assets');
+      try {
+        for (const f of readdirSync(assets)) {
+          if (/^ort-wasm.*\.wasm$/.test(f)) rmSync(join(assets, f));
+        }
+      } catch {
+        /* no assets folder */
+      }
+    },
+  },
   vite: () => ({
     plugins: [tailwindcss()],
   }),
@@ -36,6 +52,10 @@ export default defineConfig({
     ],
     // use_dynamic_url: the framed pages get a per-session address, so a website cannot embed them
     // by guessing the extension id (no camera or panel clickjacking from a hostile page).
+    // 'wasm-unsafe-eval' lets the speech engine run its WebAssembly. It does not allow eval of text.
+    content_security_policy: {
+      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+    },
     web_accessible_resources: [
       { resources: ['panel.html', 'camera.html'], matches: ['<all_urls>'], use_dynamic_url: true },
     ],

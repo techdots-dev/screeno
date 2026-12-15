@@ -10,6 +10,8 @@ import { closeOffscreenIfIdle, ensureOffscreen } from './offscreen';
 import { showIdle, showRecording } from './icon';
 import { openPanelOnActiveTab } from './panel';
 import { recordingPageUrl, saveRecording } from './saving';
+import { enqueueTranscript } from './transcribe';
+import { logError } from '@/lib/diagnostics';
 
 /** Session changes run one at a time, so a tick can never overwrite a pause or a stop. */
 let chain: Promise<unknown> = Promise.resolve();
@@ -83,11 +85,14 @@ export async function startRecording(req: {
       micDeviceId: req.micDeviceId,
       cameraDeviceId: req.cameraDeviceId,
       quality: await getLocal('quality'),
+      // The sound is always kept (a small temporary file) so a transcript can be asked for later.
+      transcribe: true,
     });
   } catch (e) {
     // Never leave a session stuck in "starting": every later Start would be refused.
     await setSession(null);
     await closeOffscreenIfIdle();
+    void logError('start', e);
     return { ok: false, error: `Recording could not start. (${String(e)})`, errorKind: 'other' };
   }
   if (!info.ok || !info.ext) {
@@ -177,6 +182,8 @@ export async function stopRecording(onlyId?: string): Promise<{ ok: boolean }> {
   await showIdle();
   await chrome.tabs.create({ url: recordingPageUrl(s.id) });
   await saveRecording(s.id);
+  // The transcript is made in the background. It never holds up the video.
+  void enqueueTranscript(s.id).catch((e) => logError('transcript', e));
   return { ok: true };
 }
 

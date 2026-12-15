@@ -1,3 +1,6 @@
+import { installErrorLog } from '@/lib/diagnostics';
+
+installErrorLog('camera');
 /**
  * The round camera shown on the page. It lives in an iframe that the page script
  * moves, so it is part of what a tab or screen recording sees. This page only plays the camera

@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  FileText,
   FolderOpen,
   Play,
   Trash2,
@@ -34,13 +35,14 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { LiveRegion } from '@/components/live-region';
+import { TranscriptView } from '@/components/transcript-view';
 import { StatusBadge } from '@/components/status-badge';
 import { formatBytes, formatElapsed } from '@/lib/format';
 import { previewFile as openPreview } from '@/lib/preview';
 import { sendToBackground } from '@/lib/messages';
 import { getFileByName } from '@/lib/opfs';
 import { needsAttention } from '@/lib/recordings';
-import { useHistory, useRecordings } from '@/lib/storage';
+import { useHistory, useRecordings, useTranscripts } from '@/lib/storage';
 import { privateFileName, type HistoryEntry, type RecordingMeta } from '@/lib/types';
 
 const date = (t: number) => new Date(t).toLocaleString();
@@ -296,6 +298,16 @@ function RecordingView({ meta, onDeleted }: { meta: RecordingMeta; onDeleted: ()
           }}
         />
       </div>
+      <TranscriptView
+        id={meta.id}
+        baseName={meta.name.replace(/\.[^.]+$/, '')}
+        onSeek={(t) => {
+          const v = document.querySelector('video');
+          if (!v) return;
+          v.currentTime = t;
+          void v.play().catch(() => {});
+        }}
+      />
     </section>
   );
 }
@@ -379,6 +391,45 @@ async function previewFile(downloadId: number) {
   if (!(await openPreview(downloadId))) toast.error('The file is no longer in Downloads.');
 }
 
+/** Opens the transcript of a saved recording in a window, when it has one. */
+function TranscriptButton({ entry }: { entry: HistoryEntry }) {
+  const [all] = useTranscripts();
+  const t = all[entry.id];
+  if (!t || t.status === 'none') return null;
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Transcript"
+          title={
+            t.status === 'idle'
+              ? 'Write the transcript'
+              : t.status === 'done'
+                ? 'Transcript'
+                : 'Transcript (being written)'
+          }
+        >
+          <FileText />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{entry.name}</AlertDialogTitle>
+          <AlertDialogDescription className="sr-only">
+            The words spoken in this recording.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <TranscriptView id={entry.id} baseName={entry.name.replace(/\.[^.]+$/, '')} />
+        <AlertDialogFooter>
+          <AlertDialogCancel>Close</AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 function HistoryTable({ items }: { items: HistoryEntry[] }) {
   const { rows, page, pages, setPage } = usePaged(items);
   const exists = useExists(rows);
@@ -396,7 +447,7 @@ function HistoryTable({ items }: { items: HistoryEntry[] }) {
           <TableRow>
             <TableHead>Recording</TableHead>
             <TableHead className="w-36">File</TableHead>
-            <TableHead className="w-36 text-right">Actions</TableHead>
+            <TableHead className="w-44 text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -417,6 +468,7 @@ function HistoryTable({ items }: { items: HistoryEntry[] }) {
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">
+                    <TranscriptButton entry={h} />
                     <Button
                       variant="ghost"
                       size="icon"

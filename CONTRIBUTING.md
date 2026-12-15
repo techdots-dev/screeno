@@ -29,6 +29,8 @@ npm run lint
 npm run format:check      # npm run format fixes it
 npm run build
 npm run test:e2e          # needs `npx playwright install chromium`
+# If you touched recording audio or transcripts, also run (downloads the speech model once):
+SCREENO_TRANSCRIBE_E2E=1 npx playwright test transcript
 ```
 
 Real tab and screen capture, a real camera and dragging on a real page cannot run in Playwright. If you touched those,

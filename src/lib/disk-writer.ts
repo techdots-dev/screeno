@@ -47,6 +47,11 @@ export class DiskWriter {
     this.send({ type: 'chunk', buf }, [buf]);
   }
 
+  /** Appends raw bytes. The buffer is transferred, so do not reuse it. */
+  writeBuffer(buf: ArrayBuffer): void {
+    this.send({ type: 'chunk', buf }, [buf]);
+  }
+
   async close(): Promise<number> {
     const p = this.wait('closed');
     this.send({ type: 'close' });

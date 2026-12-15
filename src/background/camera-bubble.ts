@@ -49,7 +49,7 @@ function addBubble(src: string, pos: { left: number; top: number } | null, start
   const f = document.createElement('iframe');
   f.id = id;
   f.src = src;
-  f.allow = 'camera';
+  f.allow = 'camera *';
   f.title = 'Screeno camera';
   f.style.cssText =
     `position:fixed;width:${SIZE}px;height:${SIZE}px;border:4px solid #fff;border-radius:50%;` +

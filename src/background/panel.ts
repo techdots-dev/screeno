@@ -40,7 +40,9 @@ function togglePanelInPage(src: string, pos: { left: number; top: number } | nul
   const f = document.createElement('iframe');
   f.id = id;
   f.src = src;
-  f.allow = 'microphone; camera';
+  // The wildcard matters: the frame is opened through a per-session address, so the default
+  // (only the address in src) would not match its real origin and the browser would refuse access.
+  f.allow = 'microphone *; camera *';
   f.title = 'Screeno';
   f.style.cssText =
     'position:fixed;top:8px;right:12px;width:300px;height:400px;border:1px solid rgba(128,128,128,.25);' +
@@ -67,6 +69,12 @@ function togglePanelInPage(src: string, pos: { left: number; top: number } | nul
     if (d?.screeno === 'moved') {
       const r = f.getBoundingClientRect();
       void chrome.storage.local.set({ panelPos: { left: r.left, top: r.top } });
+      return;
+    }
+    // Hidden, not removed, while a recording starts: the panel must never be in the video, but it
+    // comes back with its state if the start fails or the picker is cancelled.
+    if (d?.screeno === 'hide' || d?.screeno === 'show') {
+      f.style.visibility = d.screeno === 'hide' ? 'hidden' : 'visible';
       return;
     }
     if (d?.screeno === 'close') {
