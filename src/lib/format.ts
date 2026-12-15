@@ -79,13 +79,19 @@ export function cleanFileName(input: string, ext: Container): string | null {
   return `${base}.${ext}`;
 }
 
-/** Toolbar badge text: 1-999 as seconds, then minutes ("17m"), then hours ("2h"). */
+/**
+ * Toolbar badge text (about four characters fit): seconds up to 59, then minutes
+ * ("17m"), then hours with minutes ("1h05") because meetings often pass an hour,
+ * and just hours ("10h") once that no longer fits. Stateless, so it reads the
+ * same in either direction.
+ */
 export function badgeText(elapsedSeconds: number): string {
   const s = Math.max(0, Math.floor(elapsedSeconds));
-  if (s <= 999) return String(s);
+  if (s < 60) return String(s);
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m`;
-  return `${Math.floor(m / 60)}h`;
+  const h = Math.floor(m / 60);
+  return h < 10 ? `${h}h${pad(m % 60)}` : `${h}h`;
 }
 
 export function formatElapsed(ms: number): string {
