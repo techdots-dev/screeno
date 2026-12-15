@@ -40,6 +40,8 @@ export class RecorderCore {
   private pcmMix: AudioNode | null = null;
   private sourceTracks: MediaStreamTrack[] = [];
   private currentVideo: MediaStreamTrack | null = null;
+  /** The step a start has reached. If a start hangs, this says where. */
+  stage = 'idle';
   private tracks: MediaStreamTrack[] = [];
   private opened = false;
   private startedAt = 0;
@@ -68,8 +70,10 @@ export class RecorderCore {
   }
 
   async start(source: MediaStream): Promise<void> {
+    this.stage = 'open-file';
     await this.writer.open(this.o.fileName);
     this.opened = true;
+    this.stage = 'video';
 
     const srcVideo = source.getVideoTracks()[0];
     if (!srcVideo) throw new Error('No video track in the captured stream');
@@ -82,6 +86,7 @@ export class RecorderCore {
     }
 
     // One mixed audio track: captured audio plus optional microphone.
+    this.stage = 'audio';
     this.ctx = new AudioContext();
     const dest = this.ctx.createMediaStreamDestination();
     this.dest = dest;
@@ -98,8 +103,11 @@ export class RecorderCore {
       mic.connect(dest);
       inputs.push(mic);
     }
+    this.stage = 'transcript-audio';
     if (inputs.length > 0 && this.o.pcmFileName) await this.startPcmTap(this.ctx, inputs);
+    this.stage = 'audio-resume';
     await this.ctx.resume();
+    this.stage = 'recorder';
 
     const out = new MediaStream([video, ...dest.stream.getAudioTracks()]);
     this.sourceTracks = source.getTracks();
@@ -134,6 +142,7 @@ export class RecorderCore {
 
     this.startedAt = Date.now();
     this.recorder.start(1000);
+    this.stage = 'running';
   }
 
   /** True when the picture can be moved to another source while recording. */

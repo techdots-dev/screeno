@@ -80,14 +80,32 @@ listenRecorder({
       onSourceEnded: () => end('source-ended'),
       onError: () => end('write-error'),
     });
+    // A start that never finishes would leave the panel waiting for ever. Say where it stopped.
+    const starting = core;
+    let timer0: ReturnType<typeof setTimeout> | undefined;
     try {
-      await core.start(capture);
+      await Promise.race([
+        starting.start(capture),
+        new Promise<never>((_, reject) => {
+          timer0 = setTimeout(
+            () => reject(new Error(`timed out at step "${starting.stage}"`)),
+            20_000,
+          );
+        }),
+      ]);
     } catch (e) {
+      void logError('start', e);
       capture.getTracks().forEach((t) => t.stop());
       mic?.getTracks().forEach((t) => t.stop());
-      await core.dispose();
+      await starting.dispose();
       core = null;
-      return { ok: false, error: `Recording could not start: ${String(e)}`, errorKind: 'other' };
+      return {
+        ok: false,
+        error: `Recording could not start (step "${starting.stage}"): ${String(e)}`,
+        errorKind: 'other',
+      };
+    } finally {
+      clearTimeout(timer0);
     }
     startTicking();
     return {
