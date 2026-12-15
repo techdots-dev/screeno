@@ -20,6 +20,13 @@ export interface BackgroundApi {
     res: StartResult;
   };
   stop: { req: Record<string, never>; res: { ok: boolean } };
+  /** Tab mode: carry on recording from this tab instead (same file, no restart). */
+  'switch-tab': { req: { tabId: number }; res: { ok: boolean; error?: string } };
+  /** From the banner on another tab: switch through the browser's share picker. */
+  'switch-picker': {
+    req: { tabId: number };
+    res: { ok: boolean; cancelled?: boolean; error?: string };
+  };
   pause: { req: Record<string, never>; res: { ok: boolean } };
   resume: { req: Record<string, never>; res: { ok: boolean } };
   'save-recording': { req: { id: string }; res: { ok: boolean; error?: string } };
@@ -88,6 +95,16 @@ export interface RecorderApi {
     res: RecorderStartInfo;
   };
   'rec-stop': { req: { id: string }; res: { ok: boolean; bytes: number; durationMs: number } };
+  /** Tab mode: carry on recording from another tab, in the same file. */
+  'rec-switch': {
+    req: { id: string; streamId: string; withAudio: boolean };
+    res: { ok: boolean; error?: string };
+  };
+  /** Opens the browser's share picker and carries on from what is chosen. */
+  'rec-switch-display': {
+    req: { id: string };
+    res: { ok: boolean; cancelled?: boolean; error?: string };
+  };
   'rec-pause': { req: { id: string }; res: { ok: boolean } };
   'rec-resume': { req: { id: string }; res: { ok: boolean } };
   'rec-make-url': { req: { fileName: string }; res: { ok: boolean; url?: string; error?: string } };

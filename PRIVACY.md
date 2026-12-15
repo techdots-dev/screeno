@@ -22,3 +22,7 @@ network request is a one-time download of the speech model used for transcripts 
 
 Screeno asks the browser for screen, tab, microphone and camera access, and the browser shows its own prompt each time
 that is needed.
+
+## Optional banner on other tabs
+
+If you turn on **Show a banner on other tabs** in Settings, the browser asks for access to all sites. Screeno uses it only to show a small notice at the bottom of other tabs while a tab recording runs. It does not read page content, and nothing is sent anywhere. Turning the setting off gives the access back.

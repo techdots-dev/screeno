@@ -1,4 +1,5 @@
 // Generates toolbar icons: a ring with a centre dot. Idle is neutral, rec is red.
+// Switch is the same ring with an arrow instead of the dot: "record this tab instead".
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
@@ -20,7 +21,7 @@ function chunk(type, data) {
   crc.writeUInt32BE(crc32(td));
   return Buffer.concat([len, td, crc]);
 }
-function png(size, [r, g, b]) {
+function png(size, [r, g, b], inner = 'dot') {
   const S = 4; // supersample
   const raw = Buffer.alloc((size * 4 + 1) * size);
   const c = size / 2;
@@ -32,8 +33,13 @@ function png(size, [r, g, b]) {
         for (let sx = 0; sx < S; sx++) {
           const d = Math.hypot(x + (sx + 0.5) / S - c, y + (sy + 0.5) / S - c);
           const ring = d <= size * 0.46 && d >= size * 0.34;
-          const dot = d <= size * 0.2;
-          if (ring || dot) cov++;
+          const px = (x + (sx + 0.5) / S - c) / size;
+          const py = (y + (sy + 0.5) / S - c) / size;
+          // Arrow pointing right: a shaft and a head, centred in the ring.
+          const shaft = px >= -0.17 && px <= 0.02 && Math.abs(py) <= 0.055;
+          const head = px >= -0.02 && px <= 0.2 && Math.abs(py) <= (0.2 - px) * 0.95;
+          const mark = inner === 'arrow' ? shaft || head : d <= size * 0.2;
+          if (ring || mark) cov++;
         }
       const o = y * (size * 4 + 1) + 1 + x * 4;
       raw[o] = r;
@@ -58,4 +64,5 @@ mkdirSync('public/icon', { recursive: true });
 for (const s of [16, 32, 48, 128]) {
   writeFileSync(`public/icon/idle-${s}.png`, png(s, [82, 82, 91]));
   writeFileSync(`public/icon/rec-${s}.png`, png(s, [220, 38, 38]));
+  writeFileSync(`public/icon/switch-${s}.png`, png(s, [220, 38, 38], 'arrow'));
 }

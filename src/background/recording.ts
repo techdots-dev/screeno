@@ -12,6 +12,7 @@ import { openPanelOnActiveTab } from './panel';
 import { recordingPageUrl, saveRecording } from './saving';
 import { enqueueTranscript } from './transcribe';
 import { logError } from '@/lib/diagnostics';
+import { bannerAllowed, removeBanner, showBanner } from './tab-banner';
 
 /** Session changes run one at a time, so a tick can never overwrite a pause or a stop. */
 let chain: Promise<unknown> = Promise.resolve();
@@ -129,6 +130,129 @@ export async function startRecording(req: {
   return { ok: true };
 }
 
+/**
+ * On other tabs, while a tab recording runs elsewhere, the toolbar button shows the Screeno ring
+ * with an arrow and a tooltip: click it to record that tab instead.
+ */
+const CUES = 'cueTabs';
+const iconPath = (kind: 'idle' | 'rec' | 'switch') => ({
+  16: `icon/${kind}-16.png`,
+  32: `icon/${kind}-32.png`,
+  48: `icon/${kind}-48.png`,
+  128: `icon/${kind}-128.png`,
+});
+
+export async function updateTabCue(tabId: number) {
+  const s = await getSession();
+  const other =
+    s?.mode === 'tab' &&
+    (s.status === 'recording' || s.status === 'paused') &&
+    s.tabId !== null &&
+    s.tabId !== tabId;
+  try {
+    if (other) {
+      // The banner when it is on and works on this page. Otherwise the button itself changes.
+      const banner = (await bannerAllowed()) && (await showBanner(tabId));
+      if (!banner) await chrome.action.setIcon({ tabId, path: iconPath('switch') });
+      await chrome.action.setTitle({ tabId, title: 'Screeno: click to record this tab instead' });
+      const marked = ((await chrome.storage.session.get(CUES))[CUES] as number[] | undefined) ?? [];
+      if (!marked.includes(tabId)) await chrome.storage.session.set({ [CUES]: [...marked, tabId] });
+    } else if (
+      ((await chrome.storage.session.get(CUES))[CUES] as number[] | undefined)?.includes(tabId)
+    ) {
+      await clearCue(tabId, s?.status === 'recording' || s?.status === 'paused' ? 'rec' : 'idle');
+    }
+  } catch {
+    /* the tab is gone */
+  }
+}
+
+/** Puts a tab's button back to the normal icon and tooltip. There is no "unset" for either. */
+async function clearCue(tabId: number, kind: 'idle' | 'rec') {
+  await removeBanner(tabId);
+  await chrome.action.setIcon({ tabId, path: iconPath(kind) });
+  await chrome.action.setTitle({
+    tabId,
+    title: chrome.runtime.getManifest().action?.default_title ?? 'Screeno',
+  });
+}
+
+export async function clearTabCues(kind: 'idle' | 'rec') {
+  const marked = ((await chrome.storage.session.get(CUES))[CUES] as number[] | undefined) ?? [];
+  await chrome.storage.session.remove(CUES);
+  for (const id of marked) await clearCue(id, kind).catch(() => {});
+}
+
+/**
+ * Tab mode: the recording carries on from another tab. Same file, same clock: 0 to 1 min on tab A,
+ * then tab B from there. Needs the toolbar button to have been used on that tab (activeTab).
+ */
+export const switchRecordingTab = (tabId: number): Promise<{ ok: boolean; error?: string }> =>
+  serial(async () => {
+    const s = await getSession();
+    if (s?.mode !== 'tab' || (s.status !== 'recording' && s.status !== 'paused')) {
+      return { ok: false, error: 'There is no tab recording to move.' };
+    }
+    if (s.tabId === tabId) return { ok: true };
+    const tab = await chrome.tabs.get(tabId).catch(() => undefined);
+    if (!tab?.id || !isCapturableUrl(tab.url)) {
+      return { ok: false, error: 'This page cannot be captured. Stay on a normal web page.' };
+    }
+    // The banner must not be in the picture of the tab that is about to be recorded.
+    await removeBanner(tabId);
+    let streamId: string;
+    try {
+      streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
+    } catch {
+      return { ok: false, error: 'This page cannot be captured.' };
+    }
+    const r = await sendToRecorder('rec-switch', { id: s.id, streamId, withAudio: true });
+    if (!r.ok) return { ok: false, error: r.error ?? 'Could not switch the recording.' };
+    await setSession({ ...s, tabId });
+    await clearTabCues('rec');
+    // The round camera goes along, to the tab that is now recorded.
+    if (s.cameraOn) {
+      await setCameraBubble(false).catch(() => {});
+      await setCameraBubble(true).catch(() => {});
+    }
+    return { ok: true };
+  });
+
+/**
+ * From the banner on another tab: switch through the browser's share picker, which needs no
+ * toolbar click. The tab chosen there becomes the recorded one. Picking something else (a window)
+ * also works, but the recording then no longer stops when this tab closes.
+ */
+export async function switchRecordingByPicker(
+  tabId: number,
+): Promise<{ ok: boolean; cancelled?: boolean; error?: string }> {
+  const s = await getSession();
+  if (s?.mode !== 'tab' || (s.status !== 'recording' && s.status !== 'paused')) {
+    return { ok: false, error: 'There is no tab recording to move.' };
+  }
+  if (s.tabId === tabId) return { ok: true };
+  // The banner must not be in the picture of the tab that is about to be shared.
+  await removeBanner(tabId);
+  const r = await sendToRecorder('rec-switch-display', { id: s.id }).catch(
+    () => ({ ok: false, error: 'Could not reach the recorder.' }) as const,
+  );
+  if (!r.ok) {
+    // Cancelled or failed: this tab is still not recorded, so the notice comes back.
+    void updateTabCue(tabId);
+    return r;
+  }
+  await serial(async () => {
+    const cur = await getSession();
+    if (cur?.id === s.id) await setSession({ ...cur, tabId });
+  });
+  await clearTabCues('rec');
+  if (s.cameraOn) {
+    await setCameraBubble(false).catch(() => {});
+    await setCameraBubble(true).catch(() => {});
+  }
+  return { ok: true };
+}
+
 export const pauseRecording = (): Promise<{ ok: boolean }> =>
   serial(async () => {
     const s = await getSession();
@@ -179,6 +303,7 @@ export async function stopRecording(onlyId?: string): Promise<{ ok: boolean }> {
   await setSession(null);
   // The round camera was for this recording. It comes back when the panel is opened again.
   await setCameraBubble(false).catch(() => {});
+  await clearTabCues('idle').catch(() => {});
   await showIdle();
   await chrome.tabs.create({ url: recordingPageUrl(s.id) });
   await saveRecording(s.id);

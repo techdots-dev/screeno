@@ -34,6 +34,14 @@ export class RecorderCore {
   private recorder: MediaRecorder | null = null;
   private ctx: AudioContext | null = null;
   private stopFit: (() => void) | null = null;
+  private swapFit: ((t: MediaStreamTrack) => Promise<void>) | null = null;
+  private dest: MediaStreamAudioDestinationNode | null = null;
+  private sourceAudio: AudioNode | null = null;
+  private pcmMix: AudioNode | null = null;
+  private sourceTracks: MediaStreamTrack[] = [];
+  private currentVideo: MediaStreamTrack | null = null;
+  /** The step a start has reached. If a start hangs, this says where. */
+  stage = 'idle';
   private tracks: MediaStreamTrack[] = [];
   private opened = false;
   private startedAt = 0;
@@ -62,8 +70,10 @@ export class RecorderCore {
   }
 
   async start(source: MediaStream): Promise<void> {
+    this.stage = 'open-file';
     await this.writer.open(this.o.fileName);
     this.opened = true;
+    this.stage = 'video';
 
     const srcVideo = source.getVideoTracks()[0];
     if (!srcVideo) throw new Error('No video track in the captured stream');
@@ -72,28 +82,36 @@ export class RecorderCore {
       const fit = fitVideoTrack(srcVideo, QUALITIES[this.o.quality ?? DEFAULT_QUALITY]);
       video = fit.track;
       this.stopFit = fit.stop;
+      this.swapFit = fit.swap;
     }
 
     // One mixed audio track: captured audio plus optional microphone.
+    this.stage = 'audio';
     this.ctx = new AudioContext();
     const dest = this.ctx.createMediaStreamDestination();
+    this.dest = dest;
     const inputs: AudioNode[] = [];
     if (source.getAudioTracks().length > 0) {
       const src = this.ctx.createMediaStreamSource(new MediaStream(source.getAudioTracks()));
       src.connect(dest);
       if (this.o.monitorAudio) src.connect(this.ctx.destination);
       inputs.push(src);
+      this.sourceAudio = src;
     }
     if (this.o.micStream && this.o.micStream.getAudioTracks().length > 0) {
       const mic = this.ctx.createMediaStreamSource(this.o.micStream);
       mic.connect(dest);
       inputs.push(mic);
     }
+    this.stage = 'transcript-audio';
     if (inputs.length > 0 && this.o.pcmFileName) await this.startPcmTap(this.ctx, inputs);
+    this.stage = 'audio-resume';
     await this.ctx.resume();
+    this.stage = 'recorder';
 
     const out = new MediaStream([video, ...dest.stream.getAudioTracks()]);
-    this.tracks = [...source.getTracks(), ...(this.o.micStream?.getTracks() ?? [])];
+    this.sourceTracks = source.getTracks();
+    this.tracks = [...(this.o.micStream?.getTracks() ?? [])];
 
     this.recorder = new MediaRecorder(out, {
       mimeType: this.o.mimeType,
@@ -106,6 +124,7 @@ export class RecorderCore {
       this.pending = this.pending.then(() => this.writer.write(e.data));
     };
     srcVideo.addEventListener('ended', () => this.o.onSourceEnded?.());
+    this.currentVideo = srcVideo;
 
     this.finished = new Promise((resolve, reject) => {
       this.recorder!.onstop = async () => {
@@ -123,6 +142,43 @@ export class RecorderCore {
 
     this.startedAt = Date.now();
     this.recorder.start(1000);
+    this.stage = 'running';
+  }
+
+  /** True when the picture can be moved to another source while recording. */
+  get canSwitch() {
+    return this.swapFit !== null;
+  }
+
+  /**
+   * Carries on in the same file with another captured stream (another tab). The picture and the
+   * captured sound change over; the microphone stays. Time keeps counting, with no gap or jump.
+   */
+  async switchSource(next: MediaStream, monitor = this.o.monitorAudio): Promise<void> {
+    const video = next.getVideoTracks()[0];
+    if (!this.swapFit || !this.ctx || !this.dest) throw new Error('This recording cannot switch.');
+    if (!video) throw new Error('No video track in the captured stream');
+    const oldTracks = this.sourceTracks;
+    const oldAudio = this.sourceAudio;
+    this.currentVideo?.stop();
+    this.currentVideo = video;
+    video.addEventListener('ended', () => {
+      if (this.currentVideo === video) this.o.onSourceEnded?.();
+    });
+    await this.swapFit(video);
+    // The sound of the new tab replaces the sound of the old one.
+    oldAudio?.disconnect();
+    this.sourceAudio = null;
+    if (next.getAudioTracks().length > 0) {
+      const src = this.ctx.createMediaStreamSource(new MediaStream(next.getAudioTracks()));
+      src.connect(this.dest);
+      // Tab capture mutes the tab, so its sound is played here. A shared tab keeps playing itself.
+      if (monitor) src.connect(this.ctx.destination);
+      if (this.pcmMix) src.connect(this.pcmMix);
+      this.sourceAudio = src;
+    }
+    oldTracks.forEach((t) => t.stop());
+    this.sourceTracks = next.getTracks();
   }
 
   pause() {
@@ -170,6 +226,7 @@ export class RecorderCore {
       await writer.open(this.o.pcmFileName!);
       this.pcm = writer;
       const mix = ctx.createGain();
+      this.pcmMix = mix;
       for (const n of inputs) n.connect(mix);
       const down = new Downsampler(ctx.sampleRate);
       const take = (block: Float32Array) => {
@@ -225,6 +282,8 @@ export class RecorderCore {
     this.stopFit = null;
     this.tracks.forEach((t) => t.stop());
     this.tracks = [];
+    this.sourceTracks.forEach((t) => t.stop());
+    this.sourceTracks = [];
     await this.ctx?.close().catch(() => {});
     this.ctx = null;
   }

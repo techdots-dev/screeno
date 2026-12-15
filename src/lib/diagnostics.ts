@@ -113,7 +113,7 @@ export async function buildReport(): Promise<string> {
   const states: Record<string, number> = {};
   for (const r of recordings) states[r.status] = (states[r.status] ?? 0) + 1;
   const lines = [
-    `Screeno ${chrome.runtime.getManifest().version}`,
+    `Screeno ${appVersion()}`,
     `Browser: ${browserName()}`,
     `System: ${osName()}`,
     `Mode: ${mode}, quality: ${quality}, theme: ${theme}, auto transcripts: ${transcripts ? 'on' : 'off'}`,
@@ -147,4 +147,10 @@ export function issueUrl(report: string): string {
   ].join('\n');
   const q = new URLSearchParams({ title: 'Problem: ', body, labels: 'bug' });
   return `${REPO_URL}/issues/new?${q.toString()}`;
+}
+
+/** "0.2.0" for a release, "0.2.0-dev+abc1234" for a build made for testing. */
+export function appVersion(): string {
+  const m = chrome.runtime.getManifest();
+  return m.version_name ?? m.version;
 }

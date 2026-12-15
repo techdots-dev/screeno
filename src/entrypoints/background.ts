@@ -11,6 +11,9 @@ import {
   resumeRecording,
   startRecording,
   stopRecording,
+  switchRecordingByPicker,
+  switchRecordingTab,
+  updateTabCue,
   toggleFromHotkey,
 } from '@/background/recording';
 import {
@@ -35,6 +38,8 @@ export default defineBackground({
     listenBackground({
       start: (m) => startRecording(m),
       stop: () => stopRecording(),
+      'switch-tab': (m) => switchRecordingTab(m.tabId),
+      'switch-picker': (m) => switchRecordingByPicker(m.tabId),
       pause: () => pauseRecording(),
       resume: () => resumeRecording(),
       'save-recording': (m) => saveRecording(m.id),
@@ -73,11 +78,30 @@ export default defineBackground({
       },
     });
 
-    // While recording, the toolbar button just stops and opens the recording page.
+    // While recording, the toolbar button stops and opens the recording page. On another tab during
+    // a tab recording it opens the panel instead, which offers to record that tab.
     chrome.action.onClicked.addListener(async (tab) => {
       const s = await getSession();
-      if (s && s.status !== 'starting') await stopRecording();
+      const elsewhere =
+        s?.mode === 'tab' &&
+        s.status !== 'starting' &&
+        s.status !== 'stopping' &&
+        tab.id !== undefined &&
+        s.tabId !== tab.id;
+      if (elsewhere) await openPanel(tab);
+      else if (s && s.status !== 'starting') await stopRecording();
       else if (!s) await openPanel(tab);
+    });
+    // A cue on tabs other than the recorded one, so there is a way to move the recording there.
+    chrome.tabs.onActivated.addListener((a) => void updateTabCue(a.tabId));
+    // A page load wipes the banner and the per-tab icon, so put the cue back.
+    chrome.tabs.onUpdated.addListener((tabId, info) => {
+      if (info.status === 'complete') void updateTabCue(tabId);
+    });
+    chrome.windows.onFocusChanged.addListener(async (windowId) => {
+      if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+      const [t] = await chrome.tabs.query({ active: true, windowId });
+      if (t?.id !== undefined) await updateTabCue(t.id);
     });
     chrome.commands.onCommand.addListener((c) => {
       if (c === 'toggle-recording') void toggleFromHotkey();

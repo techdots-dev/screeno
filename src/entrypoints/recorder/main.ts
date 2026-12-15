@@ -13,6 +13,7 @@ installErrorLog('recorder');
 let core: RecorderCore | null = null;
 const transcribing = new Set<string>();
 let currentId = '';
+let currentQuality = DEFAULT_QUALITY;
 let timer: ReturnType<typeof setInterval> | null = null;
 let ended = false;
 const urls = new Map<string, string>();
@@ -67,6 +68,7 @@ listenRecorder({
       }
     }
     currentId = m.id;
+    currentQuality = m.quality;
     ended = false;
     core = new RecorderCore({
       fileName: `${m.id}.${ext}`,
@@ -78,14 +80,32 @@ listenRecorder({
       onSourceEnded: () => end('source-ended'),
       onError: () => end('write-error'),
     });
+    // A start that never finishes would leave the panel waiting for ever. Say where it stopped.
+    const starting = core;
+    let timer0: ReturnType<typeof setTimeout> | undefined;
     try {
-      await core.start(capture);
+      await Promise.race([
+        starting.start(capture),
+        new Promise<never>((_, reject) => {
+          timer0 = setTimeout(
+            () => reject(new Error(`timed out at step "${starting.stage}"`)),
+            20_000,
+          );
+        }),
+      ]);
     } catch (e) {
+      void logError('start', e);
       capture.getTracks().forEach((t) => t.stop());
       mic?.getTracks().forEach((t) => t.stop());
-      await core.dispose();
+      await starting.dispose();
       core = null;
-      return { ok: false, error: `Recording could not start: ${String(e)}`, errorKind: 'other' };
+      return {
+        ok: false,
+        error: `Recording could not start (step "${starting.stage}"): ${String(e)}`,
+        errorKind: 'other',
+      };
+    } finally {
+      clearTimeout(timer0);
     }
     startTicking();
     return {
@@ -104,6 +124,50 @@ listenRecorder({
     core = null;
     const r = await c.stop();
     return { ok: true, ...r };
+  },
+  'rec-switch': async (m) => {
+    if (!core || m.id !== currentId) return { ok: false, error: 'No recording to switch.' };
+    if (!core.canSwitch)
+      return { ok: false, error: 'This browser cannot switch tabs while recording.' };
+    let next: MediaStream;
+    try {
+      next = await openCapture('tab', m.streamId, m.withAudio, QUALITIES[currentQuality]);
+    } catch (e) {
+      void logError('switch-tab', e);
+      return { ok: false, error: 'This page cannot be captured.' };
+    }
+    try {
+      await core.switchSource(next);
+      return { ok: true };
+    } catch (e) {
+      void logError('switch-tab', e);
+      next.getTracks().forEach((t) => t.stop());
+      return { ok: false, error: 'Could not switch the recording.' };
+    }
+  },
+  'rec-switch-display': async (m) => {
+    if (!core || m.id !== currentId) return { ok: false, error: 'No recording to switch.' };
+    if (!core.canSwitch) return { ok: false, error: 'This browser cannot switch while recording.' };
+    let next: MediaStream;
+    try {
+      next = await openDisplay();
+    } catch (e) {
+      const err = e as DOMException;
+      if (err.name === 'NotAllowedError' || err.name === 'AbortError') {
+        return { ok: false, cancelled: true };
+      }
+      void logError('switch-picker', e);
+      return { ok: false, error: 'Could not open the share picker.' };
+    }
+    try {
+      // The shared tab keeps playing its own sound, so it is not played a second time here.
+      await core.switchSource(next, false);
+      return { ok: true };
+    } catch (e) {
+      void logError('switch-picker', e);
+      next.getTracks().forEach((t) => t.stop());
+      return { ok: false, error: 'Could not switch the recording.' };
+    }
   },
   'rec-pause': () => {
     core?.pause();
