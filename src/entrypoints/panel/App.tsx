@@ -267,6 +267,7 @@ export function App() {
   const [quality, setQuality] = useSetting('quality');
   const [theme, setTheme] = useSetting('theme');
   const [autoTranscripts, setAutoTranscripts] = useSetting('autoTranscripts');
+  const [tabBanner, setTabBanner] = useSetting('tabBanner');
   const [camError, setCamError] = useState<string | null>(null);
   // The permissions window selects a microphone once allowed. Reload the labelled list then.
   useEffect(() => {
@@ -402,6 +403,19 @@ export function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function toggleBanner(on: boolean) {
+    if (!on) {
+      await setTabBanner(false);
+      await chrome.permissions.remove({ origins: ['<all_urls>'] }).catch(() => false);
+      return;
+    }
+    const granted = await chrome.permissions
+      .request({ origins: ['<all_urls>'] })
+      .catch(() => false);
+    if (granted) await setTabBanner(true);
+    else toast.error('The browser did not give access, so the banner stays off.');
   }
 
   // A tab recording runs on another tab. This one can take over, in the same video.
@@ -683,6 +697,34 @@ export function App() {
             <p className="text-muted-foreground text-xs">
               Off: press Write the transcript on the recording page when you want one. Runs on your
               computer. Nothing is uploaded.
+            </p>
+          </div>
+          <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <Label id="banner-label" className="text-sm font-medium">
+                Show a banner on other tabs
+              </Label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={tabBanner}
+                aria-labelledby="banner-label"
+                onClick={() => void toggleBanner(!tabBanner)}
+                className={`focus-visible:ring-ring/50 relative h-6 w-11 shrink-0 rounded-full outline-none transition-colors focus-visible:ring-[3px] ${
+                  tabBanner ? 'bg-foreground' : 'bg-muted-foreground/40'
+                }`}
+              >
+                <span
+                  className={`bg-background absolute top-0.5 left-0.5 size-5 rounded-full shadow transition-transform ${
+                    tabBanner ? 'translate-x-5' : ''
+                  }`}
+                />
+              </button>
+            </div>
+            <p className="text-muted-foreground text-xs">
+              While a tab recording runs, other tabs show a small notice at the bottom. Turning it
+              on asks the browser for access to all sites, only to show that notice. Off: the
+              Screeno button changes instead.
             </p>
           </div>
           <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">

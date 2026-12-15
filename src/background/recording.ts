@@ -12,6 +12,7 @@ import { openPanelOnActiveTab } from './panel';
 import { recordingPageUrl, saveRecording } from './saving';
 import { enqueueTranscript } from './transcribe';
 import { logError } from '@/lib/diagnostics';
+import { bannerAllowed, removeBanner, showBanner } from './tab-banner';
 
 /** Session changes run one at a time, so a tick can never overwrite a pause or a stop. */
 let chain: Promise<unknown> = Promise.resolve();
@@ -150,7 +151,9 @@ export async function updateTabCue(tabId: number) {
     s.tabId !== tabId;
   try {
     if (other) {
-      await chrome.action.setIcon({ tabId, path: iconPath('switch') });
+      // The banner when it is on and works on this page. Otherwise the button itself changes.
+      const banner = (await bannerAllowed()) && (await showBanner(tabId));
+      if (!banner) await chrome.action.setIcon({ tabId, path: iconPath('switch') });
       await chrome.action.setTitle({ tabId, title: 'Screeno: click to record this tab instead' });
       const marked = ((await chrome.storage.session.get(CUES))[CUES] as number[] | undefined) ?? [];
       if (!marked.includes(tabId)) await chrome.storage.session.set({ [CUES]: [...marked, tabId] });
@@ -166,6 +169,7 @@ export async function updateTabCue(tabId: number) {
 
 /** Puts a tab's button back to the normal icon and tooltip. There is no "unset" for either. */
 async function clearCue(tabId: number, kind: 'idle' | 'rec') {
+  await removeBanner(tabId);
   await chrome.action.setIcon({ tabId, path: iconPath(kind) });
   await chrome.action.setTitle({
     tabId,
@@ -194,6 +198,8 @@ export const switchRecordingTab = (tabId: number): Promise<{ ok: boolean; error?
     if (!tab?.id || !isCapturableUrl(tab.url)) {
       return { ok: false, error: 'This page cannot be captured. Stay on a normal web page.' };
     }
+    // The banner must not be in the picture of the tab that is about to be recorded.
+    await removeBanner(tabId);
     let streamId: string;
     try {
       streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });

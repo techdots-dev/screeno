@@ -105,7 +105,9 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
   Screeno button turns into a red ring with an arrow. Click it, then **Record this tab instead**, and the same video carries on from that
   tab (for example 0 to 1 min on tab A, then tab B from there). The round camera goes along. Clicking the button on
   the recorded tab still stops the recording. Browsers only allow capturing a tab you have just used the Screeno button
-  on, which is why the switch is a click on the button rather than automatic.
+  on, which is why the switch is a click on the button rather than automatic. **Settings > Show a banner on other tabs**
+  (off by default) adds a small notice at the bottom of those tabs: "Screeno is recording another tab". Turning it on
+  asks the browser for access to all sites, only to show that notice; turning it off gives the access back.
 - On the page that opens after a recording, the pencil beside the name renames the video in Downloads (it saves a
   copy under the new name, then removes the old file). **All recordings** and **Settings** are at the top right.
 - **Settings > Video quality:** 720p, 1080p (default), 1440p or 4K, always 30 fps. Higher quality means bigger files and
@@ -223,7 +225,7 @@ are checked by hand with the list below.
 **Setup**
 
 - [ ] Load unpacked as in Install. The toolbar icon is the grey ring.
-- [ ] `chrome://extensions` lists exactly these permissions: tabCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. No site access.
+- [ ] `chrome://extensions` lists exactly these permissions: tabCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. No site access (the all-sites access is optional and only appears if you turn on the banner in Settings).
 
 **Tab mode**
 

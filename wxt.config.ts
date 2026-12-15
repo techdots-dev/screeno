@@ -50,6 +50,8 @@ export default defineConfig({
       // Only to show the Screeno panel on the page you are on (activeTab, no site access).
       'scripting',
     ],
+    // Asked for only when the user turns on the tab-switch banner in Settings. Not granted by default.
+    optional_host_permissions: ['<all_urls>'],
     // use_dynamic_url: the framed pages get a per-session address, so a website cannot embed them
     // by guessing the extension id (no camera or panel clickjacking from a hostile page).
     // 'wasm-unsafe-eval' lets the speech engine run its WebAssembly. It does not allow eval of text.

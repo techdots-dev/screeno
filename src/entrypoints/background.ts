@@ -92,6 +92,10 @@ export default defineBackground({
     });
     // A cue on tabs other than the recorded one, so there is a way to move the recording there.
     chrome.tabs.onActivated.addListener((a) => void updateTabCue(a.tabId));
+    // A page load wipes the banner and the per-tab icon, so put the cue back.
+    chrome.tabs.onUpdated.addListener((tabId, info) => {
+      if (info.status === 'complete') void updateTabCue(tabId);
+    });
     chrome.windows.onFocusChanged.addListener(async (windowId) => {
       if (windowId === chrome.windows.WINDOW_ID_NONE) return;
       const [t] = await chrome.tabs.query({ active: true, windowId });
