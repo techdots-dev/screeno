@@ -275,7 +275,10 @@ export function App() {
   const [failure, setFailure] = useState<StartResult | null>(null);
   const [announce, setAnnounce] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
-  const [view, setView] = useState<'record' | 'videos' | 'settings'>('record');
+  const [view, setView] = useState<'record' | 'videos' | 'settings'>(() => {
+    const v = new URLSearchParams(location.search).get('view');
+    return v === 'settings' || v === 'videos' ? v : 'record';
+  });
 
   // Announce only start, pause, resume and stop.
   const status = session?.status;

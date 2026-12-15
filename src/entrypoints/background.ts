@@ -22,6 +22,7 @@ import {
   reconcileOnBrowserStart,
   removeFromHistory,
   saveRecording,
+  renameRecording,
   showInFolder,
 } from '@/background/saving';
 
@@ -42,6 +43,7 @@ export default defineBackground({
         return { ok: true };
       },
       'camera-bubble': async (m) => ({ ok: await setCameraBubble(m.show) }),
+      'rename-recording': (m) => renameRecording(m.id, m.name),
       'show-in-folder': async (m) => {
         await showInFolder(m.id);
         return { ok: true };

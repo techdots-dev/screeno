@@ -4,7 +4,11 @@ import {
   ChevronRight,
   Download,
   FileText,
+  Check,
   FolderOpen,
+  List,
+  Pencil,
+  Settings,
   Play,
   Trash2,
   TriangleAlert,
@@ -37,7 +41,7 @@ import {
 import { LiveRegion } from '@/components/live-region';
 import { TranscriptView } from '@/components/transcript-view';
 import { StatusBadge } from '@/components/status-badge';
-import { formatBytes, formatElapsed } from '@/lib/format';
+import { cleanFileName, formatBytes, formatElapsed } from '@/lib/format';
 import { previewFile as openPreview } from '@/lib/preview';
 import { sendToBackground } from '@/lib/messages';
 import { getFileByName } from '@/lib/opfs';
@@ -209,6 +213,76 @@ function useDownloadProgress(meta: RecordingMeta | undefined) {
   return saving ? pct : 0;
 }
 
+/** The video's name, with a pencil to rename the file in Downloads once it is saved. */
+function Title({ meta }: { meta: RecordingMeta }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const canRename = meta.status === 'saved' && meta.downloadId !== undefined;
+  const base = meta.name.replace(/\.[^.]+$/, '');
+  const begin = () => {
+    setText(base);
+    setEditing(true);
+  };
+  const commit = async () => {
+    if (busy) return;
+    if (!cleanFileName(text, meta.ext)) return void toast.error('Type a name for the video.');
+    setBusy(true);
+    const res = await sendToBackground('rename-recording', { id: meta.id, name: text });
+    setBusy(false);
+    if (res.ok) {
+      setEditing(false);
+      toast.success('Renamed in Downloads');
+    } else toast.error(res.error ?? 'Could not rename.');
+  };
+  if (!editing) {
+    return (
+      <div className="flex items-center gap-1">
+        <h2 className="text-base font-semibold break-all">{meta.name}</h2>
+        {canRename && (
+          <Button variant="ghost" size="icon" aria-label="Rename video" onClick={begin}>
+            <Pencil />
+          </Button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <form
+      className="flex items-center gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void commit();
+      }}
+    >
+      <input
+        autoFocus
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
+        aria-label="Video name"
+        maxLength={120}
+        disabled={busy}
+        className="bg-background focus-visible:ring-ring h-9 w-64 rounded-md border px-2 text-base font-semibold outline-none focus-visible:ring-2"
+      />
+      <span className="text-muted-foreground text-sm">.{meta.ext}</span>
+      <Button type="submit" variant="ghost" size="icon" aria-label="Save name" disabled={busy}>
+        <Check />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Cancel rename"
+        disabled={busy}
+        onClick={() => setEditing(false)}
+      >
+        <X />
+      </Button>
+    </form>
+  );
+}
+
 function RecordingView({ meta, onDeleted }: { meta: RecordingMeta; onDeleted: () => void }) {
   const pct = useDownloadProgress(meta);
   const [announce, setAnnounce] = useState('');
@@ -228,7 +302,7 @@ function RecordingView({ meta, onDeleted }: { meta: RecordingMeta; onDeleted: ()
       <Player meta={meta} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold">{meta.name}</h2>
+          <Title meta={meta} />
           <p className="text-muted-foreground text-sm">
             {date(meta.createdAt)} - {formatElapsed(meta.durationMs)} - {formatBytes(meta.bytes)}
           </p>
@@ -552,7 +626,34 @@ export function App() {
   const [deleted, setDeleted] = useState(false);
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 px-6 pt-6 pb-16">
-      <h1 className="text-lg font-semibold">{id ? 'Recording' : 'Recordings'}</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-lg font-semibold">{id ? 'Recording' : 'Recordings'}</h1>
+        {id && (
+          <div className="flex gap-2">
+            <Button variant="outline" asChild>
+              <a href={chrome.runtime.getURL('recording.html')}>
+                <List />
+                All recordings
+              </a>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() =>
+                void chrome.windows.create({
+                  url: chrome.runtime.getURL('panel.html?view=settings'),
+                  type: 'popup',
+                  width: 340,
+                  height: 680,
+                  focused: true,
+                })
+              }
+            >
+              <Settings />
+              Settings
+            </Button>
+          </div>
+        )}
+      </div>
       {deleted ? (
         <p className="text-muted-foreground">Recording deleted.</p>
       ) : !ready ? null : id ? (

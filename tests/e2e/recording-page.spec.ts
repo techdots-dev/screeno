@@ -141,3 +141,39 @@ test('the list is paginated and Delete all files clears every file', async ({
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete all files' }).click();
   await expect(page.getByText('No recordings yet.')).toBeVisible();
 });
+
+test('a saved video can be renamed, and the page links to all recordings and settings', async ({
+  context,
+  extensionId,
+}) => {
+  test.setTimeout(60_000);
+  const seed = await openExtPage(context, extensionId, 'panel.html');
+  await seedRecording(seed, { id: 'ren1', status: 'interrupted', bytes: 500_000 });
+  const page = await openExtPage(context, extensionId, 'recording.html?id=ren1');
+  // Nothing to rename until the video is saved to Downloads.
+  await expect(page.getByRole('button', { name: 'Rename video' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Recover and save' }).click();
+  await expect(page.getByText('Saved to Downloads.')).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole('button', { name: 'Rename video' }).click();
+  await page.getByLabel('Video name').fill('Weekly sync: notes/1');
+  await page.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByRole('heading', { name: 'Weekly sync notes 1.mp4' })).toBeVisible({
+    timeout: 20_000,
+  });
+  // The list entry follows the new name and points at the new download.
+  const history = await seed.evaluate(
+    async () => (await chrome.storage.local.get('history')).history as { name: string }[],
+  );
+  expect(history.map((h) => h.name)).toEqual(['Weekly sync notes 1.mp4']);
+
+  // Moving around from the preview page.
+  const popup = context.waitForEvent('page');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const settings = await popup;
+  await expect(settings.getByText('Report a problem')).toBeVisible();
+  await settings.close();
+  await page.getByRole('link', { name: 'All recordings' }).click();
+  await expect(page.getByRole('heading', { name: 'Recorded with Screeno' })).toBeVisible();
+  await expect(page.getByText('Weekly sync notes 1.mp4')).toBeVisible();
+});

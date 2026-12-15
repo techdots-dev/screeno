@@ -71,6 +71,13 @@ export const addHistory = (entry: HistoryEntry) =>
     list.unshift(entry);
   });
 
+export const updateHistory = (id: string, patch: Partial<HistoryEntry>) =>
+  mutateHistory((list) => {
+    const i = list.findIndex((h) => h.id === id);
+    const old = list[i];
+    if (old) list[i] = { ...old, ...patch };
+  });
+
 export const removeHistory = (id: string) =>
   mutateHistory((list) => {
     const i = list.findIndex((h) => h.id === id);
