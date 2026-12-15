@@ -102,7 +102,7 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
 - **Record** tab: what you are about to record. **Your videos** tab: every recording made with Screeno, with Preview and
   Show in folder. **Settings** (gear icon): video quality and appearance.
 - **Switching tabs during a Tab recording:** the recording stays on the tab you started on. On any other tab the
-  Screeno button shows a blue `<>`. Click it, then **Record this tab instead**, and the same video carries on from that
+  Screeno button turns into a red ring with an arrow. Click it, then **Record this tab instead**, and the same video carries on from that
   tab (for example 0 to 1 min on tab A, then tab B from there). The round camera goes along. Clicking the button on
   the recorded tab still stops the recording. Browsers only allow capturing a tab you have just used the Screeno button
   on, which is why the switch is a click on the button rather than automatic.

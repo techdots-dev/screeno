@@ -131,12 +131,12 @@ test('another tab gets a cue and an offer to record it; the recorded tab does no
 
   await a.bringToFront();
   await expect
-    .poll(() => sw!.evaluate((t) => chrome.action.getBadgeText({ tabId: t }), aId))
-    .not.toBe('<>');
+    .poll(() => sw!.evaluate((t) => chrome.action.getTitle({ tabId: t }), aId))
+    .not.toContain('record this tab');
   await b.bringToFront();
   await expect
-    .poll(() => sw!.evaluate((t) => chrome.action.getBadgeText({ tabId: t }), bId))
-    .toBe('<>');
+    .poll(() => sw!.evaluate((t) => chrome.action.getTitle({ tabId: t }), bId))
+    .toContain('record this tab');
 
   // The panel shows the offer only on a tab that is not the recorded one.
   const panelFor = async (recorded: number) => {
