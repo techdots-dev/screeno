@@ -1,5 +1,18 @@
 # Releasing a new version
 
+## Version numbers
+
+Screeno stays on `0.x` until it is mature enough for `1.0.0`. Until then:
+
+- A new feature or a visible change: raise the **minor** number (`0.2.0`, `0.3.0`).
+- Only fixes: raise the **patch** number (`0.2.1`).
+- `1.0.0` is a deliberate decision, not a side effect.
+
+Every build made for testing (`npm run dev`, `npm run build`) shows which commit it came from: Chrome lists it as
+`Screeno 0.2.0 (0.2.0-dev+abc1234)`, with `.dirty` added when there are uncommitted changes. The same text is at the
+bottom of **Settings** in the panel and in **Report a problem**, so a bug report always says exactly which build it
+was. Only `npm run zip` and `npm run release` produce the plain number.
+
 New versions are listed on the repository's **Releases** page (right side of the repo page, "Releases"), each with a
 plain-English description and the zip to download.
 

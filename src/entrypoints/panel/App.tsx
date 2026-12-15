@@ -43,7 +43,7 @@ import { sendToBackground, type StartResult } from '@/lib/messages';
 import { needsAttention } from '@/lib/recordings';
 import { previewFile } from '@/lib/preview';
 import { useHistory, useRecordings, useSession, useSetting, useTranscripts } from '@/lib/storage';
-import { buildReport, issueUrl } from '@/lib/diagnostics';
+import { appVersion, buildReport, issueUrl } from '@/lib/diagnostics';
 import { copyTranscript } from '@/components/transcript-view';
 import type { Mode } from '@/lib/types';
 
@@ -763,6 +763,7 @@ export function App() {
               </Button>
             </div>
           </div>
+          <p className="text-muted-foreground text-center text-xs">Screeno {appVersion()}</p>
         </div>
       ) : view === 'videos' ? (
         <VideosView onOpenAll={openRecordingPage} />
