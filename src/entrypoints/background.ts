@@ -15,6 +15,7 @@ import {
   switchRecordingTab,
   updateTabCue,
   toggleFromHotkey,
+  togglePause,
 } from '@/background/recording';
 import {
   cleanupSaved,
@@ -67,7 +68,7 @@ export default defineBackground({
         await onTranscribeDone(m.id, m.segments, m.error);
         return { ok: true };
       },
-      'transcribe-request': async (m) => ({ ok: await requestTranscript(m.id, m.language) }),
+      'transcribe-request': async (m) => ({ ok: await requestTranscript(m.id) }),
       tick: async (m) => {
         await onTick(m.id, m.elapsedMs, m.bytes);
         return { ok: true };
@@ -105,6 +106,7 @@ export default defineBackground({
     });
     chrome.commands.onCommand.addListener((c) => {
       if (c === 'toggle-recording') void toggleFromHotkey();
+      if (c === 'toggle-pause') void togglePause();
     });
     chrome.tabs.onRemoved.addListener((tabId) => {
       void onTabRemoved(tabId);

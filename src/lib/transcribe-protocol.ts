@@ -8,8 +8,6 @@ export type TranscribeIn = {
   model?: string;
   dtype?: string | Record<string, string>;
   options?: Record<string, unknown>;
-  /** Spoken language as a code ("en"), or "auto" to let the model detect it. */
-  language?: string;
 };
 
 export type TranscribeOut =
@@ -26,22 +24,3 @@ export const WINDOW_SECONDS = 300;
 export const OVERLAP_SECONDS = 5;
 /** Quieter than this (RMS, 0 to 1) counts as silence, which the model would otherwise invent words for. */
 export const SILENCE_RMS = 0.003;
-
-/** Languages offered when asking for a transcript. The model knows many more ("auto" finds them). */
-export const LANGUAGES: [code: string, label: string][] = [
-  ['en', 'English'],
-  ['es', 'Spanish'],
-  ['fr', 'French'],
-  ['de', 'German'],
-  ['pt', 'Portuguese'],
-  ['it', 'Italian'],
-  ['nl', 'Dutch'],
-  ['hi', 'Hindi'],
-  ['ur', 'Urdu'],
-  ['ar', 'Arabic'],
-  ['zh', 'Chinese'],
-  ['ja', 'Japanese'],
-  ['ko', 'Korean'],
-  ['ru', 'Russian'],
-  ['tr', 'Turkish'],
-];

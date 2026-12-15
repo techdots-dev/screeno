@@ -88,6 +88,10 @@ export default defineConfig({
         suggested_key: { default: 'Alt+Shift+R' },
         description: 'Start or stop recording the current tab',
       },
+      'toggle-pause': {
+        suggested_key: { default: 'Alt+Shift+P' },
+        description: 'Pause or resume the recording',
+      },
     },
   },
 });

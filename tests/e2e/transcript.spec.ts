@@ -111,8 +111,6 @@ test('on request: nothing runs by itself, the button writes the transcript and a
 
   // Nothing is transcribed on its own.
   await expect(transcript.getByRole('button', { name: 'Write the transcript' })).toBeVisible();
-  // The language can be chosen first, which gives better words than guessing.
-  await expect(transcript.getByRole('combobox', { name: 'Language spoken' })).toBeVisible();
   await page.waitForTimeout(3000);
   await expect(transcript.getByText(/Writing the transcript/)).toHaveCount(0);
   const downloads = await seed.evaluate(async () => (await chrome.downloads.search({})).length);

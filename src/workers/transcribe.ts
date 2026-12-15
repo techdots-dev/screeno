@@ -7,7 +7,9 @@ import type { Segment } from '@/lib/types';
 
 // Speech-to-text runs entirely in this worker, on this computer. The model is downloaded once
 // (about 140 MB) and then kept in the browser's cache. The engine's own files ship with the extension.
-const MODEL = 'onnx-community/whisper-base';
+// English only: the English-specific model is smaller and more accurate for English than the
+// multilingual one, and takes no language or task option.
+const MODEL = 'onnx-community/whisper-base.en';
 // Full-precision encoder, compressed decoder: measurably more accurate than compressing both (the
 // compressed encoder loses words on quiet or echoey audio) and about half the size of full
 // precision. Runs as WebAssembly, so it behaves the same on Mac, Windows and Linux, with no GPU.
@@ -50,17 +52,6 @@ function recognizer(model = MODEL, dtype: TranscribeIn['dtype'] = DTYPE): Promis
   return loading;
 }
 
-/** "en" becomes { language: "english" }. Unknown or "auto" leaves it to the model. */
-function languageOption(code?: string): { language?: string } {
-  if (!code || code === 'auto') return {};
-  try {
-    const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(code);
-    return name && name !== code ? { language: name.toLowerCase() } : {};
-  } catch {
-    return {};
-  }
-}
-
 function rms(a: Float32Array): number {
   let sum = 0;
   for (let i = 0; i < a.length; i++) sum += (a[i] ?? 0) * (a[i] ?? 0);
@@ -78,7 +69,6 @@ async function run(
   modelName?: string,
   dtype?: TranscribeIn['dtype'],
   extra?: Record<string, unknown>,
-  language?: string,
 ) {
   const file = await readPcm(fileName);
   const totalSamples = Math.floor(file.size / 2);
@@ -112,18 +102,9 @@ async function run(
         return_timestamps: true,
         chunk_length_s: 30,
         stride_length_s: 5,
-        task: 'transcribe',
         ...extra,
       };
-      let out;
-      try {
-        out = await model(audio, { ...opts, ...languageOption(language) });
-      } catch (err) {
-        // A language the model does not know: let it detect the language instead.
-        if (!/language/i.test(String(err)) || !language || language === 'auto') throw err;
-        language = 'auto';
-        out = await model(audio, opts);
-      }
+      const out = await model(audio, opts);
       workedMs += performance.now() - began;
       workedSeconds += (to - from) / PCM_RATE;
       for (const c of out.chunks ?? []) {
@@ -150,7 +131,7 @@ async function run(
 
 self.onmessage = (e: MessageEvent<TranscribeIn>) => {
   if (e.data.type !== 'run') return;
-  run(e.data.fileName, e.data.model, e.data.dtype, e.data.options, e.data.language).catch((err) =>
+  run(e.data.fileName, e.data.model, e.data.dtype, e.data.options).catch((err) =>
     post({
       type: 'error',
       message: err instanceof Error ? `${err.name}: ${err.message}` : String(err),

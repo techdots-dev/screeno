@@ -7,7 +7,7 @@ network request is a one-time download of the speech model used for transcripts 
 - **Microphone and camera** are used only while you record or preview, and only on your computer.
 - **Transcripts** are written on your computer. After a recording stops, Screeno turns the recording's sound into text
   with a speech model that runs inside the browser. Your audio and text never leave your computer. The model (about
-  140 MB, OpenAI Whisper base) is downloaded once from Hugging Face (`huggingface.co`) the first time a transcript is
+  140 MB, OpenAI Whisper base, English only) is downloaded once from Hugging Face (`huggingface.co`) the first time a transcript is
   made, and then kept in the browser's cache. That download is an ordinary web request, so Hugging Face sees what any
   website sees (your IP address and browser), but nothing about you or your recordings is sent. Switch transcripts off
   in Settings to avoid the download. While recording, the sound is also kept as a small temporary file in the browser's

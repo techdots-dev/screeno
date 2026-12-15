@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppWindow,
   Camera,
@@ -28,6 +28,10 @@ import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Welcome } from '@/components/welcome';
+import { useMicLevel } from '@/lib/mic-level';
+import { recordingMatches } from '@/lib/transcripts';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -43,7 +47,7 @@ import { sendToBackground, type StartResult } from '@/lib/messages';
 import { needsAttention } from '@/lib/recordings';
 import { previewFile } from '@/lib/preview';
 import { useHistory, useRecordings, useSession, useSetting, useTranscripts } from '@/lib/storage';
-import { appVersion, buildReport, issueUrl } from '@/lib/diagnostics';
+import { appVersion, buildReport, issueUrl, REPO_URL } from '@/lib/diagnostics';
 import { copyTranscript } from '@/components/transcript-view';
 import type { Mode } from '@/lib/types';
 
@@ -161,10 +165,22 @@ function VideosView({ onOpenAll }: { onOpenAll: () => void }) {
   const [recordings] = useRecordings();
   const [transcripts] = useTranscripts();
   const held = recordings.filter(needsAttention);
-  const latest = history;
+  const [query, setQuery] = useState('');
+  const latest = history.filter((h) =>
+    recordingMatches(h.name, transcripts[h.id]?.segments ?? [], query),
+  );
   return (
     <>
       <div className="bg-muted/40 flex flex-col gap-2 p-4">
+        {history.length > 3 && (
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search names and what was said"
+            aria-label="Search recordings"
+          />
+        )}
         {held.length > 0 && (
           <Alert className="rounded-2xl">
             <Info />
@@ -181,7 +197,9 @@ function VideosView({ onOpenAll }: { onOpenAll: () => void }) {
         )}
         {latest.length === 0 ? (
           <p className="text-muted-foreground py-6 text-center text-sm">
-            No recordings yet. Finished recordings go to your Downloads folder.
+            {history.length > 0
+              ? 'Nothing matches that.'
+              : 'No recordings yet. Finished recordings go to your Downloads folder.'}
           </p>
         ) : (
           <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -268,6 +286,12 @@ export function App() {
   const [theme, setTheme] = useSetting('theme');
   const [autoTranscripts, setAutoTranscripts] = useSetting('autoTranscripts');
   const [tabBanner, setTabBanner] = useSetting('tabBanner');
+  const [countdown, setCountdown] = useSetting('countdown');
+  const [welcomed, setWelcomed, welcomedReady] = useSetting('welcomed');
+  const [counting, setCounting] = useState<number | null>(null);
+  const cancelCount = useRef(false);
+  const [testMic, setTestMic] = useState(false);
+  const micLevel = useMicLevel(micId, testMic);
   const [camError, setCamError] = useState<string | null>(null);
   // The permissions window selects a microphone once allowed. Reload the labelled list then.
   useEffect(() => {
@@ -382,8 +406,18 @@ export function App() {
   }, []);
 
   async function start() {
-    setBusy(true);
     setFailure(null);
+    setTestMic(false);
+    if (countdown) {
+      cancelCount.current = false;
+      for (let n = 3; n > 0 && !cancelCount.current; n--) {
+        setCounting(n);
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      setCounting(null);
+      if (cancelCount.current) return;
+    }
+    setBusy(true);
     // Out of the way before anything is captured, and long enough for the page to repaint.
     setPanelHidden(true);
     await new Promise((r) => setTimeout(r, 250));
@@ -610,7 +644,9 @@ export function App() {
         <CloseButton />
       </header>
 
-      {view === 'settings' ? (
+      {view === 'record' && welcomedReady && !welcomed ? (
+        <Welcome onDone={() => void setWelcomed(true)} />
+      ) : view === 'settings' ? (
         <div className="bg-muted/40 flex flex-col gap-3 p-4 pb-5">
           <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
             <Label htmlFor="quality" className="text-sm font-medium">
@@ -728,6 +764,61 @@ export function App() {
             </p>
           </div>
           <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <Label id="countdown-label" className="text-sm font-medium">
+                3-second countdown
+              </Label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={countdown}
+                aria-labelledby="countdown-label"
+                onClick={() => void setCountdown(!countdown)}
+                className={`focus-visible:ring-ring/50 relative h-6 w-11 shrink-0 rounded-full outline-none transition-colors focus-visible:ring-[3px] ${
+                  countdown ? 'bg-foreground' : 'bg-muted-foreground/40'
+                }`}
+              >
+                <span
+                  className={`bg-background absolute top-0.5 left-0.5 size-5 rounded-full shadow transition-transform ${
+                    countdown ? 'translate-x-5' : ''
+                  }`}
+                />
+              </button>
+            </div>
+            <p className="text-muted-foreground text-xs">
+              Counts 3, 2, 1 after you press Start, so you can get ready. Press the button again to
+              cancel.
+            </p>
+          </div>
+          <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
+            <Label className="text-sm font-medium">Updates and help</Label>
+            <p className="text-muted-foreground text-xs">
+              Screeno does not update itself. New versions and what changed are on the releases
+              page. Unzip over your old folder, then reload Screeno.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+                onClick={() => void chrome.tabs.create({ url: `${REPO_URL}/releases/latest` })}
+              >
+                What's new
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+                onClick={() => {
+                  void setWelcomed(false);
+                  setView('record');
+                }}
+              >
+                Setup help
+              </Button>
+            </div>
+          </div>
+          <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
             <Label className="text-sm font-medium">Something wrong?</Label>
             <p className="text-muted-foreground text-xs">
               Nothing is sent by itself. You read the report on GitHub before you send it.
@@ -842,6 +933,34 @@ export function App() {
               </Select>
             </div>
 
+            {micOn && labelled && (
+              <div className="flex items-center gap-2 px-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full"
+                  onClick={() => setTestMic(!testMic)}
+                >
+                  {testMic ? 'Stop test' : 'Test microphone'}
+                </Button>
+                {testMic && (
+                  <div
+                    role="meter"
+                    aria-label="Microphone level"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round((micLevel ?? 0) * 100)}
+                    className="bg-muted h-2 flex-1 overflow-hidden rounded-full"
+                  >
+                    <div
+                      className="h-full rounded-full bg-emerald-600 transition-[width] duration-75"
+                      style={{ width: `${Math.round((micLevel ?? 0) * 100)}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
             {micError && (
               <Alert variant="destructive" className="rounded-2xl">
                 <TriangleAlert />
@@ -945,10 +1064,14 @@ export function App() {
             <div className="bg-muted/40 -mx-4 h-0 border-t" aria-hidden />
             <Button
               className="mt-4 h-11 w-full justify-center rounded-full text-base"
-              disabled={starting || cannotCapture}
-              onClick={start}
+              disabled={(starting && counting === null) || cannotCapture}
+              onClick={counting === null ? start : () => (cancelCount.current = true)}
             >
-              {starting && mode === 'screen' ? 'Choose a screen' : 'Start recording'}
+              {counting !== null
+                ? `Starting in ${counting}. Press to cancel`
+                : starting && mode === 'screen'
+                  ? 'Choose a screen'
+                  : 'Start recording'}
             </Button>
           </div>
         </>

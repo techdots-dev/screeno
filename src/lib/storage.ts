@@ -17,8 +17,10 @@ export interface LocalSchema {
   autoTranscripts: boolean;
   /** Show a banner on other tabs while a tab recording runs elsewhere. Needs access to all sites. */
   tabBanner: boolean;
-  /** Language spoken in recordings. "" means the browser's language, "auto" lets the model detect it. */
-  transcriptLanguage: string;
+  /** Count 3, 2, 1 in the panel before recording starts. */
+  countdown: boolean;
+  /** The first-run guide has been read. */
+  welcomed: boolean;
   recordings: RecordingMeta[];
   history: HistoryEntry[];
   transcripts: Record<string, Transcript>;
@@ -36,7 +38,8 @@ export const DEFAULTS: LocalSchema = {
   theme: 'system',
   autoTranscripts: false,
   tabBanner: false,
-  transcriptLanguage: '',
+  countdown: false,
+  welcomed: false,
   recordings: [],
   history: [],
   transcripts: {},
@@ -96,7 +99,8 @@ export function useSetting<
     | 'theme'
     | 'autoTranscripts'
     | 'tabBanner'
-    | 'transcriptLanguage',
+    | 'countdown'
+    | 'welcomed',
 >(key: K) {
   const [value, ready] = useStored<LocalSchema[K]>('local', key, DEFAULTS[key], () =>
     getLocal(key),

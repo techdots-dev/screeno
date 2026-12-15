@@ -118,3 +118,18 @@ export function etaLabel(secondsLeft: number): string {
   const m = min % 60;
   return `about ${h} h${m ? ` ${m} min` : ''} left`;
 }
+
+/** The first transcript line that contains every word typed, ignoring case. Null if none does. */
+export function findInTranscript(segments: Segment[], query: string): Segment | null {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return null;
+  return segments.find((s) => words.every((w) => s.text.toLowerCase().includes(w))) ?? null;
+}
+
+/** Whether a recording matches a search: by its name, or by something said in it. */
+export function recordingMatches(name: string, segments: Segment[], query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const n = name.toLowerCase();
+  return words.every((w) => n.includes(w)) || findInTranscript(segments, query) !== null;
+}

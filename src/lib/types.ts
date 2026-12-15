@@ -77,6 +77,4 @@ export interface Transcript {
   error?: string;
   /** The .txt file next to the video has been written. */
   fileSaved?: boolean;
-  /** Language asked for. Empty or missing means the saved default. */
-  language?: string;
 }

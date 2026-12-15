@@ -4,8 +4,8 @@ Record a browser tab, your screen, or just your camera, with sound, for as long 
 disk while it records and saves the finished video to your Downloads folder when you stop. It works in **Chrome** and
 **Brave**.
 
-Everything stays on your computer: no account, no uploads, no analytics, no remote code. After each recording Screeno
-also writes a **transcript** for you, on its own. Its only network request is a one-time download of the speech model
+Everything stays on your computer: no account, no uploads, no analytics, no remote code. When you ask for one, Screeno
+also writes an English **transcript** of a recording. Its only network request is a one-time download of the speech model
 for that (about 140 MB, see [PRIVACY.md](PRIVACY.md)).
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/techdots-dev/screeno)](https://github.com/techdots-dev/screeno/releases/latest) [![CI](https://github.com/techdots-dev/screeno/actions/workflows/ci.yml/badge.svg)](https://github.com/techdots-dev/screeno/actions/workflows/ci.yml)
@@ -82,7 +82,7 @@ reopen the browser. Without this, Screen mode fails (Tab and Camera modes are no
 5. Press the **toolbar icon again to stop**. Your recording opens in a new tab (the recording page) and the file is saved
    to your Downloads folder, named like `Screeno 2026-12-13 10.15.30.mp4`.
 
-**Keyboard:** `Alt+Shift+R` starts and stops a recording of the current tab (or the mode you chose, except Screen,
+**Keyboard:** `Alt+Shift+P` pauses and resumes a recording. `Alt+Shift+R` starts and stops a recording of the current tab (or the mode you chose, except Screen,
 which needs a click for the picker). Change it on `chrome://extensions/shortcuts` (or `brave://extensions/shortcuts`).
 
 ### The round camera
@@ -127,7 +127,7 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
 ### The recording page
 
 Opens after you stop, or from "Your videos" in the panel. It plays the video and lists everything Screeno recorded:
-Preview, Show in folder, Remove from the list, Delete the file, and Delete all. If a recording was interrupted (the
+Preview, Show in folder, Copy file path, Remove from the list, Delete the file, and Delete all. If a recording was interrupted (the
 browser closed or crashed), it is listed under **Needs attention** with **Recover and save**.
 
 ### Transcripts
@@ -142,7 +142,9 @@ Nothing to click. When you stop a recording that has sound, Screeno writes down 
 - It runs on your computer, so audio and text are never uploaded. The very first transcript takes longer because the
   speech model (about 140 MB) is downloaded once and then kept. If that fails (for example, you are offline), Screeno
   tries again on its own later, and the video is never affected.
-- It uses Whisper base, which handles many languages automatically. Clear speech works best. Long recordings take a
+- While it is written, the page shows the percentage and an estimate of the time left (after the first five minutes of audio are done).
+- Search on the recordings page (and in **Your videos** once you have a few) finds recordings by name or by a word said in them.
+- It uses an English-only Whisper model. Clear speech works best. Long recordings take a
   while: expect roughly the length of the recording on a typical laptop. Silent recordings get no transcript.
 
 ### Something went wrong?
@@ -232,10 +234,14 @@ are checked by hand with the list below.
 - [ ] On a page with a playing video, click the icon: the panel opens on the page. Start recording: the panel closes, the icon turns red, the badge counts.
 - [ ] The tab stays audible while recording.
 - [ ] Click the icon: the recording stops, the recording page opens, the file plays and seeking works, and "Saved to Downloads" appears with no dialog.
-- [ ] Show in folder opens the file. The name is `Screeno YYYY-MM-DD HH.mm.ss.mp4`.
+- [ ] Show in folder opens the file. The name is `Screeno YYYY-MM-DD HH.mm.ss.mp4`. Copy file path puts the full path on the clipboard.
 - [ ] A tall or narrow tab has no black bars above and below.
 - [ ] Close the recorded tab during a recording: the file still saves.
-- [ ] `Alt+Shift+R` starts and stops a recording.
+- [ ] `Alt+Shift+R` starts and stops a recording, and `Alt+Shift+P` pauses and resumes it.
+- [ ] A new profile shows the setup guide once; Settings > Setup help shows it again.
+- [ ] Settings > 3-second countdown: Start counts 3, 2, 1, and pressing the button cancels.
+- [ ] Test microphone shows a moving level bar and releases the microphone when stopped.
+- [ ] Search on the recordings page finds a word said in a transcript.
 - [ ] On `chrome://extensions` the icon opens a popup that says the page cannot be captured, and Start is disabled.
 
 **Screen mode**
