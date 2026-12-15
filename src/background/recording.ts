@@ -218,6 +218,41 @@ export const switchRecordingTab = (tabId: number): Promise<{ ok: boolean; error?
     return { ok: true };
   });
 
+/**
+ * From the banner on another tab: switch through the browser's share picker, which needs no
+ * toolbar click. The tab chosen there becomes the recorded one. Picking something else (a window)
+ * also works, but the recording then no longer stops when this tab closes.
+ */
+export async function switchRecordingByPicker(
+  tabId: number,
+): Promise<{ ok: boolean; cancelled?: boolean; error?: string }> {
+  const s = await getSession();
+  if (s?.mode !== 'tab' || (s.status !== 'recording' && s.status !== 'paused')) {
+    return { ok: false, error: 'There is no tab recording to move.' };
+  }
+  if (s.tabId === tabId) return { ok: true };
+  // The banner must not be in the picture of the tab that is about to be shared.
+  await removeBanner(tabId);
+  const r = await sendToRecorder('rec-switch-display', { id: s.id }).catch(
+    () => ({ ok: false, error: 'Could not reach the recorder.' }) as const,
+  );
+  if (!r.ok) {
+    // Cancelled or failed: this tab is still not recorded, so the notice comes back.
+    void updateTabCue(tabId);
+    return r;
+  }
+  await serial(async () => {
+    const cur = await getSession();
+    if (cur?.id === s.id) await setSession({ ...cur, tabId });
+  });
+  await clearTabCues('rec');
+  if (s.cameraOn) {
+    await setCameraBubble(false).catch(() => {});
+    await setCameraBubble(true).catch(() => {});
+  }
+  return { ok: true };
+}
+
 export const pauseRecording = (): Promise<{ ok: boolean }> =>
   serial(async () => {
     const s = await getSession();

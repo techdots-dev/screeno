@@ -127,6 +127,30 @@ listenRecorder({
       return { ok: false, error: 'Could not switch the recording.' };
     }
   },
+  'rec-switch-display': async (m) => {
+    if (!core || m.id !== currentId) return { ok: false, error: 'No recording to switch.' };
+    if (!core.canSwitch) return { ok: false, error: 'This browser cannot switch while recording.' };
+    let next: MediaStream;
+    try {
+      next = await openDisplay();
+    } catch (e) {
+      const err = e as DOMException;
+      if (err.name === 'NotAllowedError' || err.name === 'AbortError') {
+        return { ok: false, cancelled: true };
+      }
+      void logError('switch-picker', e);
+      return { ok: false, error: 'Could not open the share picker.' };
+    }
+    try {
+      // The shared tab keeps playing its own sound, so it is not played a second time here.
+      await core.switchSource(next, false);
+      return { ok: true };
+    } catch (e) {
+      void logError('switch-picker', e);
+      next.getTracks().forEach((t) => t.stop());
+      return { ok: false, error: 'Could not switch the recording.' };
+    }
+  },
   'rec-pause': () => {
     core?.pause();
     return { ok: true };

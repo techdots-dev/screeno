@@ -145,7 +145,7 @@ export class RecorderCore {
    * Carries on in the same file with another captured stream (another tab). The picture and the
    * captured sound change over; the microphone stays. Time keeps counting, with no gap or jump.
    */
-  async switchSource(next: MediaStream): Promise<void> {
+  async switchSource(next: MediaStream, monitor = this.o.monitorAudio): Promise<void> {
     const video = next.getVideoTracks()[0];
     if (!this.swapFit || !this.ctx || !this.dest) throw new Error('This recording cannot switch.');
     if (!video) throw new Error('No video track in the captured stream');
@@ -163,7 +163,8 @@ export class RecorderCore {
     if (next.getAudioTracks().length > 0) {
       const src = this.ctx.createMediaStreamSource(new MediaStream(next.getAudioTracks()));
       src.connect(this.dest);
-      if (this.o.monitorAudio) src.connect(this.ctx.destination);
+      // Tab capture mutes the tab, so its sound is played here. A shared tab keeps playing itself.
+      if (monitor) src.connect(this.ctx.destination);
       if (this.pcmMix) src.connect(this.pcmMix);
       this.sourceAudio = src;
     }

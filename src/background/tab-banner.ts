@@ -18,7 +18,7 @@ export async function bannerAllowed(): Promise<boolean> {
 
 export async function showBanner(tabId: number): Promise<boolean> {
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, func: addBanner });
+    await chrome.scripting.executeScript({ target: { tabId }, func: addBanner, args: [tabId] });
     return true;
   } catch {
     // Browser pages, the web store and closed tabs cannot be changed.
@@ -40,7 +40,7 @@ function dropBanner() {
 }
 
 /** Runs inside the page. Must be self-contained. */
-function addBanner() {
+function addBanner(tabId: number) {
   const id = 'screeno-banner';
   if (document.getElementById(id)) return;
   const host = document.createElement('div');
@@ -64,10 +64,14 @@ function addBanner() {
   .txt{display:flex;flex-direction:column;min-width:0}
   b{font-weight:600}
   .sub{color:#a1a1aa;font-size:12px}
-  button{all:unset;cursor:pointer;flex:none;width:26px;height:26px;border-radius:50%;
+  .go{all:unset;cursor:pointer;flex:none;padding:7px 13px;border-radius:999px;background:#fafafa;
+    color:#18181b;font-weight:600;font-size:12.5px;white-space:nowrap}
+  .go:hover{background:#e4e4e7}
+  .go:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .x{all:unset;cursor:pointer;flex:none;width:26px;height:26px;border-radius:50%;
     display:flex;align-items:center;justify-content:center;color:#a1a1aa}
-  button:hover{background:rgba(255,255,255,.12);color:#fff}
-  button:focus-visible{outline:2px solid #fff}
+  .x:hover{background:rgba(255,255,255,.12);color:#fff}
+  .x:focus-visible{outline:2px solid #fff}
 </style>
 <div class="pill" role="status" aria-live="polite">
   <svg class="ring" viewBox="0 0 24 24" aria-hidden="true">
@@ -76,10 +80,15 @@ function addBanner() {
   </svg>
   <div class="txt">
     <span><b>Screeno</b> is recording another tab</span>
-    <span class="sub">Click the Screeno button in the toolbar to record this tab instead</span>
+    <span class="sub">Record this tab instead? The same video carries on from here.</span>
   </div>
-  <button type="button" aria-label="Hide this notice">&#x2715;</button>
+  <button class="go" type="button">Record here</button>
+  <button class="x" type="button" aria-label="Hide this notice">&#x2715;</button>
 </div>`;
-  root.querySelector('button')?.addEventListener('click', () => host.remove());
+  root.querySelector('.x')?.addEventListener('click', () => host.remove());
+  // Opens the browser's share picker. Choose this tab there, and the recording carries on from it.
+  root.querySelector('.go')?.addEventListener('click', () => {
+    void chrome.runtime.sendMessage({ target: 'background', type: 'switch-picker', tabId });
+  });
   document.documentElement.appendChild(host);
 }
