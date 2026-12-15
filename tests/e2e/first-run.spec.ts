@@ -46,3 +46,14 @@ test('the pause shortcut is registered', async ({ context, extensionId }) => {
   );
   expect(names).toContain('toggle-pause');
 });
+
+test('the microphone test is a small icon in the microphone row, not a separate button', async ({
+  context,
+  extensionId,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/panel.html`);
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Test microphone' })).toHaveCount(0);
+  await expect(page.getByText('Test microphone', { exact: true })).toHaveCount(0);
+});

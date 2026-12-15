@@ -240,7 +240,7 @@ are checked by hand with the list below.
 - [ ] `Alt+Shift+R` starts and stops a recording, and `Alt+Shift+P` pauses and resumes it.
 - [ ] A new profile shows the setup guide once; Settings > Setup help shows it again.
 - [ ] Settings > 3-second countdown: Start counts 3, 2, 1, and pressing the button cancels.
-- [ ] Test microphone shows a moving level bar and releases the microphone when stopped.
+- [ ] The small waveform icon beside the microphone shows a moving level bar, and releases the microphone when pressed again.
 - [ ] Search on the recordings page finds a word said in a transcript.
 - [ ] On `chrome://extensions` the icon opens a popup that says the page cannot be captured, and Start is disabled.
 
