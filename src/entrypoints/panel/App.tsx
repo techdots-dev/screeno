@@ -9,6 +9,7 @@ import {
   FolderOpen,
   FileText,
   ArrowRightLeft,
+  AudioLines,
   Info,
   Laptop,
   Mic,
@@ -398,7 +399,7 @@ export function App() {
   useEffect(() => {
     if (!EMBEDDED) return;
     const post = () =>
-      parent.postMessage({ screeno: 'resize', h: document.documentElement.scrollHeight }, '*');
+      parent.postMessage({ screeno: 'resize', h: document.body.offsetHeight }, '*');
     const ro = new ResizeObserver(post);
     ro.observe(document.body);
     post();
@@ -931,35 +932,37 @@ export function App() {
                   {!labelled && <SelectItem value={ALLOW}>Allow microphone access</SelectItem>}
                 </SelectContent>
               </Select>
-            </div>
-
-            {micOn && labelled && (
-              <div className="flex items-center gap-2 px-1">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="rounded-full"
-                  onClick={() => setTestMic(!testMic)}
-                >
-                  {testMic ? 'Stop test' : 'Test microphone'}
-                </Button>
-                {testMic && (
-                  <div
-                    role="meter"
-                    aria-label="Microphone level"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round((micLevel ?? 0) * 100)}
-                    className="bg-muted h-2 flex-1 overflow-hidden rounded-full"
-                  >
+              {micOn && labelled && (
+                <>
+                  {testMic && (
                     <div
-                      className="h-full rounded-full bg-emerald-600 transition-[width] duration-75"
-                      style={{ width: `${Math.round((micLevel ?? 0) * 100)}%` }}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
+                      role="meter"
+                      aria-label="Microphone level"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round((micLevel ?? 0) * 100)}
+                      className="bg-muted h-2 w-14 shrink-0 overflow-hidden rounded-full"
+                    >
+                      <div
+                        className="h-full rounded-full bg-emerald-600 transition-[width] duration-75"
+                        style={{ width: `${Math.round((micLevel ?? 0) * 100)}%` }}
+                      />
+                    </div>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 shrink-0 rounded-full"
+                    aria-label={testMic ? 'Stop microphone test' : 'Test microphone'}
+                    aria-pressed={testMic}
+                    title={testMic ? 'Stop testing' : 'Test microphone'}
+                    onClick={() => setTestMic(!testMic)}
+                  >
+                    <AudioLines className={testMic ? 'text-emerald-600' : undefined} />
+                  </Button>
+                </>
+              )}
+            </div>
 
             {micError && (
               <Alert variant="destructive" className="rounded-2xl">
