@@ -74,3 +74,23 @@ describe('transcript time left', () => {
     expect(etaLabel(7200)).toBe('about 2 h left');
   });
 });
+
+import { findInTranscript, recordingMatches } from '@/lib/transcripts';
+
+describe('searching transcripts', () => {
+  const segs = [
+    { start: 0, end: 3, text: ' Welcome to the budget review.' },
+    { start: 65, end: 70, text: ' We agreed to ship on Friday.' },
+  ];
+  it('finds the first line holding every word, ignoring case', () => {
+    expect(findInTranscript(segs, 'SHIP friday')?.start).toBe(65);
+    expect(findInTranscript(segs, 'budget friday')).toBeNull();
+    expect(findInTranscript(segs, '   ')).toBeNull();
+  });
+  it('matches a recording by name or by what was said', () => {
+    expect(recordingMatches('Screeno 2026-12-13', [], 'screeno')).toBe(true);
+    expect(recordingMatches('Screeno 2026-12-13', segs, 'budget')).toBe(true);
+    expect(recordingMatches('Screeno 2026-12-13', segs, 'invoice')).toBe(false);
+    expect(recordingMatches('x', [], '')).toBe(true);
+  });
+});

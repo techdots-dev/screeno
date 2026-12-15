@@ -55,7 +55,7 @@ export interface BackgroundApi {
     res: { ok: boolean };
   };
   /** Write the transcript of a recording now (or try a failed one again). */
-  'transcribe-request': { req: { id: string; language?: string }; res: { ok: boolean } };
+  'transcribe-request': { req: { id: string }; res: { ok: boolean } };
   /** From the recorder: the source ended on its own, or the recording must stop. */
   'recorder-ended': {
     req: { id: string; reason: 'source-ended' | 'write-error' };
@@ -110,7 +110,7 @@ export interface RecorderApi {
   'rec-make-url': { req: { fileName: string }; res: { ok: boolean; url?: string; error?: string } };
   'rec-revoke-url': { req: { fileName: string }; res: { ok: boolean } };
   /** Starts writing the transcript for a recording. Answers at once. Progress comes back as messages. */
-  'rec-transcribe': { req: { id: string; language: string }; res: { ok: boolean } };
+  'rec-transcribe': { req: { id: string }; res: { ok: boolean } };
   'rec-ping': { req: Record<string, never>; res: { ok: boolean } };
 }
 

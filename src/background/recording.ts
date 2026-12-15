@@ -326,6 +326,13 @@ export async function onTabRemoved(tabId: number) {
   if (s?.mode === 'tab' && s.tabId === tabId) await stopRecording(s.id);
 }
 
+/** The pause shortcut: pauses a running recording, resumes a paused one. */
+export async function togglePause() {
+  const s = await getSession();
+  if (s?.status === 'recording') await pauseRecording();
+  else if (s?.status === 'paused') await resumeRecording();
+}
+
 export async function toggleFromHotkey() {
   const s = await getSession();
   if (s) {

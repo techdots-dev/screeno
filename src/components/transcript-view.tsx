@@ -2,18 +2,9 @@ import { useEffect, useState } from 'react';
 import { Copy, Download, FileText, RotateCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { sendToBackground } from '@/lib/messages';
-import { useSetting, useTranscripts } from '@/lib/storage';
-import { LANGUAGES } from '@/lib/transcribe-protocol';
+import { useTranscripts } from '@/lib/storage';
 import { clock, etaLabel, toPlain, toSrt, toText, toVtt } from '@/lib/transcripts';
 import type { Segment } from '@/lib/types';
 
@@ -58,7 +49,6 @@ export function TranscriptView({
   onSeek?: (seconds: number) => void;
 }) {
   const [all, ready] = useTranscripts();
-  const [language, setLanguage] = useSetting('transcriptLanguage');
   const t = all[id];
   const left = useSecondsLeft(t?.etaAt);
   if (!ready || !t) return null;
@@ -71,38 +61,12 @@ export function TranscriptView({
         <div className="flex flex-col items-start gap-3">
           <p className="text-muted-foreground text-sm">
             Turn what was said into text. It is written on your computer, and nothing is uploaded.
-            The first time, Screeno downloads a speech model (about 140 MB) once.
+            English only. The first time, Screeno downloads a speech model (about 140 MB) once.
           </p>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`lang-${id}`} className="text-sm font-medium">
-              Language spoken
-            </Label>
-            <Select
-              value={language === '' ? 'browser' : language}
-              onValueChange={(v) => void setLanguage(v === 'browser' ? '' : v)}
-            >
-              <SelectTrigger id={`lang-${id}`} aria-label="Language spoken" className="w-56">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="browser">Same as my browser</SelectItem>
-                <SelectItem value="auto">Detect automatically</SelectItem>
-                {LANGUAGES.map(([code, label]) => (
-                  <SelectItem key={code} value={code}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-muted-foreground text-xs">
-              Choosing the language gives better words than letting Screeno guess, especially with
-              an accent.
-            </p>
-          </div>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void sendToBackground('transcribe-request', { id, language: language })}
+            onClick={() => void sendToBackground('transcribe-request', { id })}
           >
             <FileText />
             Write the transcript

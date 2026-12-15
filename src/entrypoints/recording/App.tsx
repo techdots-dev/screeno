@@ -5,6 +5,7 @@ import {
   Download,
   FileText,
   Check,
+  Copy,
   FolderOpen,
   List,
   Pencil,
@@ -46,6 +47,9 @@ import { previewFile as openPreview } from '@/lib/preview';
 import { sendToBackground } from '@/lib/messages';
 import { getFileByName } from '@/lib/opfs';
 import { needsAttention } from '@/lib/recordings';
+import { Input } from '@/components/ui/input';
+import { clock, findInTranscript, recordingMatches } from '@/lib/transcripts';
+import { copyFilePath } from '@/lib/file-path';
 import { useHistory, useRecordings, useTranscripts } from '@/lib/storage';
 import { privateFileName, type HistoryEntry, type RecordingMeta } from '@/lib/types';
 
@@ -354,6 +358,14 @@ function RecordingView({ meta, onDeleted }: { meta: RecordingMeta; onDeleted: ()
           Show in folder
         </Button>
         <Button
+          variant="outline"
+          disabled={meta.status !== 'saved' || meta.downloadId === undefined}
+          onClick={() => void copyFilePath(meta.downloadId)}
+        >
+          <Copy />
+          Copy file path
+        </Button>
+        <Button
           variant={meta.status === 'saved' ? 'outline' : 'default'}
           disabled={meta.status === 'saving' || meta.status === 'recording'}
           onClick={save}
@@ -504,10 +516,15 @@ function TranscriptButton({ entry }: { entry: HistoryEntry }) {
   );
 }
 
-function HistoryTable({ items }: { items: HistoryEntry[] }) {
+function HistoryTable({ items: all }: { items: HistoryEntry[] }) {
+  const [query, setQuery] = useState('');
+  const [transcripts] = useTranscripts();
+  const items = all.filter((h) =>
+    recordingMatches(h.name, transcripts[h.id]?.segments ?? [], query),
+  );
   const { rows, page, pages, setPage } = usePaged(items);
   const exists = useExists(rows);
-  if (items.length === 0) {
+  if (all.length === 0) {
     return (
       <p className="text-muted-foreground">
         No recordings yet. Finished recordings go to your Downloads folder.
@@ -515,13 +532,21 @@ function HistoryTable({ items }: { items: HistoryEntry[] }) {
     );
   }
   return (
-    <div>
+    <div className="flex flex-col gap-3">
+      <Input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search names and what was said"
+        aria-label="Search recordings"
+      />
+      {items.length === 0 && <p className="text-muted-foreground">Nothing matches that.</p>}
       <Table className="table-fixed">
         <TableHeader>
           <TableRow>
             <TableHead>Recording</TableHead>
             <TableHead className="w-36">File</TableHead>
-            <TableHead className="w-44 text-right">Actions</TableHead>
+            <TableHead className="w-52 text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -534,6 +559,15 @@ function HistoryTable({ items }: { items: HistoryEntry[] }) {
                   <p className="text-muted-foreground text-xs">
                     {date(h.createdAt)} - {formatElapsed(h.durationMs)} - {formatBytes(h.bytes)}
                   </p>
+                  {query.trim() !== '' &&
+                    (() => {
+                      const hit = findInTranscript(transcripts[h.id]?.segments ?? [], query);
+                      return hit ? (
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          <span className="tabular-nums">{clock(hit.start)}</span> {hit.text.trim()}
+                        </p>
+                      ) : null;
+                    })()}
                 </TableCell>
                 <TableCell>
                   <Badge variant={there ? 'secondary' : 'outline'}>
@@ -562,6 +596,16 @@ function HistoryTable({ items }: { items: HistoryEntry[] }) {
                       onClick={() => sendToBackground('show-in-folder', { id: h.id })}
                     >
                       <FolderOpen />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Copy file path"
+                      title="Copy file path"
+                      disabled={!there}
+                      onClick={() => void copyFilePath(h.downloadId)}
+                    >
+                      <Copy />
                     </Button>
                     <Button
                       variant="ghost"

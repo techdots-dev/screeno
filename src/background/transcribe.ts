@@ -1,7 +1,7 @@
 import { sendToRecorder } from '@/lib/messages';
 import { deleteFileByName, getFileByName, listFileNames } from '@/lib/opfs';
 import { getRecording, listHistory } from '@/lib/recordings';
-import { getLocal, setLocal } from '@/lib/storage';
+import { getLocal } from '@/lib/storage';
 import { PCM_RATE } from '@/lib/transcribe-protocol';
 import {
   cleanSegments,
@@ -51,15 +51,14 @@ export async function enqueueTranscript(id: string): Promise<void> {
 }
 
 /** The user asked for this transcript. */
-export async function requestTranscript(id: string, language?: string): Promise<boolean> {
+export async function requestTranscript(id: string): Promise<boolean> {
   const t = await getTranscript(id);
   if (!t || (t.status !== 'idle' && t.status !== 'failed')) return false;
   if (!(await getFileByName(pcmName(id)))) {
     await removeTranscript(id); // The sound was cleared to save space.
     return false;
   }
-  if (language !== undefined) await setLocal('transcriptLanguage', language);
-  await setTranscript(id, { status: 'waiting', progress: 0, error: undefined, language });
+  await setTranscript(id, { status: 'waiting', progress: 0, error: undefined });
   await startNextTranscript();
   return true;
 }
@@ -82,14 +81,6 @@ async function prunePcm(): Promise<void> {
   }
 }
 
-/** The language code to use: the one asked for, else the saved default, else the browser's own. */
-async function spokenLanguage(asked?: string): Promise<string> {
-  const pick = asked ?? (await getLocal('transcriptLanguage'));
-  if (pick === 'auto') return 'auto';
-  if (pick) return pick;
-  return (navigator.language || 'en').split('-')[0] || 'en';
-}
-
 /** Starts the oldest waiting transcript, unless one is already being written. */
 export async function startNextTranscript(): Promise<void> {
   const all = Object.values(await listTranscripts());
@@ -105,8 +96,7 @@ export async function startNextTranscript(): Promise<void> {
   await setTranscript(next.id, { status: 'working', progress: 0 });
   try {
     await ensureOffscreen();
-    const language = await spokenLanguage(next.language);
-    const res = await sendToRecorder('rec-transcribe', { id: next.id, language });
+    const res = await sendToRecorder('rec-transcribe', { id: next.id });
     if (!res?.ok) throw new Error('The transcript could not be started.');
   } catch (e) {
     await finishTranscript(next.id, [], String(e));

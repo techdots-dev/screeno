@@ -13,6 +13,10 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string }
       channel: 'chromium',
       args: [`--disable-extensions-except=${extPath}`, `--load-extension=${extPath}`],
     });
+    // The first-run guide would cover the panel in every test, so it counts as read.
+    let [sw] = context.serviceWorkers();
+    if (!sw) sw = await context.waitForEvent('serviceworker');
+    await sw.evaluate(() => chrome.storage.local.set({ welcomed: true }));
     await use(context);
     await context.close();
     fs.rmSync(dir, { recursive: true, force: true });

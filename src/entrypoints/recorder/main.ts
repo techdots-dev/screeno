@@ -232,7 +232,7 @@ listenRecorder({
       void logError('transcript', e.message);
       void sendToBackground('transcribe-done', { id: m.id, segments: [], error: e.message });
     };
-    worker.postMessage({ type: 'run', fileName: `${m.id}.pcm`, language: m.language });
+    worker.postMessage({ type: 'run', fileName: `${m.id}.pcm` });
     return { ok: true };
   },
   'rec-ping': () => ({ ok: true }),
