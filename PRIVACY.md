@@ -5,14 +5,17 @@ network request is a one-time download of the speech model used for transcripts 
 
 - **Recordings** are written to your own disk: first to the browser's private storage, then to your Downloads folder.
 - **Microphone and camera** are used only while you record or preview, and only on your computer.
-- **Transcripts** are written on your computer. After a recording stops, Screeno turns the recording's sound into text
-  with a speech model that runs inside the browser. Your audio and text never leave your computer. The model (about
-  140 MB, OpenAI Whisper base, English only) is downloaded once from Hugging Face (`huggingface.co`) the first time a transcript is
+- **Transcripts** are written on your computer, when you press **Write the transcript** or after every recording if you
+  switch on **Transcribe automatically** in Settings (off by default). A speech model that runs inside the browser turns
+  the recording's sound into text. Your audio and text never leave your computer. The model (about 140 MB, OpenAI
+  Whisper base, English only) is downloaded once from Hugging Face (`huggingface.co`) the first time a transcript is
   made, and then kept in the browser's cache. That download is an ordinary web request, so Hugging Face sees what any
-  website sees (your IP address and browser), but nothing about you or your recordings is sent. Switch transcripts off
-  in Settings to avoid the download. While recording, the sound is also kept as a small temporary file in the browser's
-  private storage, and removed once the transcript is written. The transcript text is kept with your list of
-  recordings and saved as a `.txt` next to the video in Downloads.
+  website sees (your IP address and browser), but nothing about you or your recordings is sent. If you never make a
+  transcript, the model is never downloaded.
+- **Sound kept for transcripts.** While recording, the sound is also kept as a small file in the browser's private
+  storage, so you can ask for a transcript later, even if you never do. It is removed once the transcript is written.
+  Sound still waiting for a transcript is limited to about 500 MB in total, and the oldest is removed first. The
+  transcript text is kept with your list of recordings and saved as a `.txt` next to the video in Downloads.
 - **Problem log.** If something goes wrong inside Screeno, a short note is kept in the browser's local extension
   storage (the last 30 errors). Web addresses, file paths and email addresses are stripped from it. Nothing is sent
   anywhere automatically. **Settings > Report a problem** opens a pre-filled GitHub issue (version, browser, operating

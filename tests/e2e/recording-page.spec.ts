@@ -102,8 +102,10 @@ test('saved recordings are listed, and Delete file removes the file from Downloa
   expect(fs.existsSync(info.path)).toBe(true);
   await row.getByRole('button', { name: 'Delete file' }).click();
   await list.getByRole('alertdialog').getByRole('button', { name: 'Delete file' }).click();
+  // The open dialog hides the list from role queries, so the row can seem gone before the delete is
+  // done. Wait for the file itself.
+  await expect.poll(() => fs.existsSync(info.path)).toBe(false);
   await expect(row).toHaveCount(0);
-  expect(fs.existsSync(info.path)).toBe(false);
 });
 
 test('the list is paginated and Delete all files clears every file', async ({
