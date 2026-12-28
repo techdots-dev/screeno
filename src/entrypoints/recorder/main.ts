@@ -76,6 +76,8 @@ listenRecorder({
       monitorAudio: m.mode === 'tab',
       quality: m.quality,
       micStream: mic,
+      reopenMic: () => openMicrophone(m.micDeviceId),
+      onMicChange: (ok) => void sendToBackground('mic-state', { id: m.id, ok }),
       pcmFileName: m.transcribe ? `${m.id}.pcm` : undefined,
       onSourceEnded: () => end('source-ended'),
       onError: () => end('write-error'),

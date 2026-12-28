@@ -5,6 +5,7 @@ import { getSession } from '@/lib/storage';
 import { openPanel } from '@/background/panel';
 import { setCameraBubble } from '@/background/camera-bubble';
 import {
+  onMicState,
   onTabRemoved,
   onTick,
   pauseRecording,
@@ -71,6 +72,10 @@ export default defineBackground({
       'transcribe-request': async (m) => ({ ok: await requestTranscript(m.id) }),
       tick: async (m) => {
         await onTick(m.id, m.elapsedMs, m.bytes);
+        return { ok: true };
+      },
+      'mic-state': async (m) => {
+        await onMicState(m.id, m.ok);
         return { ok: true };
       },
       'recorder-ended': async (m) => {

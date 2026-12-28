@@ -320,6 +320,13 @@ export const onTick = (id: string, elapsedMs: number, bytes: number) =>
     if (s.status === 'recording') await showRecording(elapsedMs, false);
   });
 
+/** The microphone went away during the recording, or came back. The panel shows it. */
+export const onMicState = (id: string, ok: boolean) =>
+  serial(async () => {
+    const s = await getSession();
+    if (s?.id === id) await setSession({ ...s, micOn: ok, micError: ok ? undefined : 'lost' });
+  });
+
 /** The recorded tab closed. */
 export async function onTabRemoved(tabId: number) {
   const s = await getSession();
