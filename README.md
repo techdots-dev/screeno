@@ -121,7 +121,7 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
   | 4K      | 3840x2160 | 32 Mbps       | 14.5 GB        |
 
 - **Settings > Appearance:** System, Light or Dark.
-- **Settings > Transcripts:** on by default. Switch it off if you do not want them.
+- **Settings > Transcribe automatically:** off by default. Switch it on to get a transcript after every recording.
 - **Settings > Something wrong?** Report a problem (see below).
 
 ### The recording page
@@ -132,7 +132,8 @@ browser closed or crashed), it is listed under **Needs attention** with **Recove
 
 ### Transcripts
 
-Nothing to click. When you stop a recording that has sound, Screeno writes down what was said, in the background:
+Press **Write the transcript** on the recording page when you want one, or switch on **Settings > Transcribe
+automatically** to get one after every recording that has sound. Screeno writes down what was said, in the background:
 
 - The recording page shows "Writing the transcript" with a progress bar, then the text with times. Click a time to jump
   to that moment in the video. You can close the page. It keeps going.
