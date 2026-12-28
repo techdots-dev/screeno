@@ -12,6 +12,10 @@ export interface RecorderCoreOptions {
   monitorAudio: boolean;
   quality?: Quality;
   micStream?: MediaStream | null;
+  /** Opens the microphone again after it was lost part-way (unplugged, headset asleep). */
+  reopenMic?: () => Promise<MediaStream>;
+  /** Fires when a lost microphone could not be reopened (false), and when it is back (true). */
+  onMicChange?: (ok: boolean) => void;
   /**
    * Also keep the mixed audio as 16 kHz mono PCM in this file, for the transcript. Written while
    * recording so no one has to decode a huge video afterwards. Failure here never stops the recording.
@@ -42,7 +46,13 @@ export class RecorderCore {
   private currentVideo: MediaStreamTrack | null = null;
   /** The step a start has reached. If a start hangs, this says where. */
   stage = 'idle';
-  private tracks: MediaStreamTrack[] = [];
+  /** Kept as fields so the browser cannot clean up the microphone while it is being recorded. */
+  private micStream: MediaStream | null = null;
+  private micNode: AudioNode | null = null;
+  private micMissing = false;
+  private reopening = false;
+  private released = false;
+  private audioWatch: ReturnType<typeof setInterval> | null = null;
   private opened = false;
   private startedAt = 0;
   private pausedAt = 0;
@@ -99,9 +109,10 @@ export class RecorderCore {
       this.sourceAudio = src;
     }
     if (this.o.micStream && this.o.micStream.getAudioTracks().length > 0) {
-      const mic = this.ctx.createMediaStreamSource(this.o.micStream);
-      mic.connect(dest);
-      inputs.push(mic);
+      this.micStream = this.o.micStream;
+      this.micNode = this.ctx.createMediaStreamSource(this.micStream);
+      this.micNode.connect(dest);
+      inputs.push(this.micNode);
     }
     this.stage = 'transcript-audio';
     if (inputs.length > 0 && this.o.pcmFileName) await this.startPcmTap(this.ctx, inputs);
@@ -111,7 +122,6 @@ export class RecorderCore {
 
     const out = new MediaStream([video, ...dest.stream.getAudioTracks()]);
     this.sourceTracks = source.getTracks();
-    this.tracks = [...(this.o.micStream?.getTracks() ?? [])];
 
     this.recorder = new MediaRecorder(out, {
       mimeType: this.o.mimeType,
@@ -143,6 +153,46 @@ export class RecorderCore {
     this.startedAt = Date.now();
     this.recorder.start(1000);
     this.stage = 'running';
+    this.audioWatch = setInterval(() => this.keepAudioAlive(), 1000);
+  }
+
+  /**
+   * Sound can stop part-way while the picture carries on: the system suspends the audio when a
+   * device changes, or the microphone goes away. Checked every second, so a failed try is repeated.
+   */
+  private keepAudioAlive() {
+    const ctx = this.ctx;
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
+    if (this.micStream?.getAudioTracks().every((t) => t.readyState === 'ended')) {
+      void this.restoreMic();
+    }
+  }
+
+  private async restoreMic() {
+    if (this.reopening || !this.o.reopenMic) return;
+    this.reopening = true;
+    try {
+      const next = await this.o.reopenMic();
+      // The recording may have stopped while the microphone was opening.
+      if (this.released || !this.ctx || !this.dest) {
+        next.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      this.micNode?.disconnect();
+      this.micStream = next;
+      this.micNode = this.ctx.createMediaStreamSource(next);
+      this.micNode.connect(this.dest);
+      if (this.pcmMix) this.micNode.connect(this.pcmMix);
+      if (this.micMissing) this.o.onMicChange?.(true);
+      this.micMissing = false;
+    } catch (e) {
+      if (this.micMissing || this.released) return; // already reported
+      this.micMissing = true;
+      void logError('mic-lost', e);
+      this.o.onMicChange?.(false);
+    } finally {
+      this.reopening = false;
+    }
   }
 
   /** True when the picture can be moved to another source while recording. */
@@ -278,10 +328,14 @@ export class RecorderCore {
   }
 
   private async release() {
+    this.released = true;
+    if (this.audioWatch) clearInterval(this.audioWatch);
+    this.audioWatch = null;
     this.stopFit?.();
     this.stopFit = null;
-    this.tracks.forEach((t) => t.stop());
-    this.tracks = [];
+    this.micStream?.getTracks().forEach((t) => t.stop());
+    this.micStream = null;
+    this.micNode = null;
     this.sourceTracks.forEach((t) => t.stop());
     this.sourceTracks = [];
     await this.ctx?.close().catch(() => {});

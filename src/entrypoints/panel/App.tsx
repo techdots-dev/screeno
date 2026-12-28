@@ -564,23 +564,27 @@ export function App() {
               <p>
                 {session.micError === 'blocked'
                   ? 'The recorder is not allowed to use the microphone yet.'
-                  : 'The microphone could not be opened.'}
+                  : session.micError === 'lost'
+                    ? 'The microphone was disconnected. Screeno keeps trying to reconnect it.'
+                    : 'The microphone could not be opened.'}
               </p>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  chrome.windows.create({
-                    url: chrome.runtime.getURL('permissions.html'),
-                    type: 'popup',
-                    width: 440,
-                    height: 360,
-                    focused: true,
-                  })
-                }
-              >
-                Allow microphone
-              </Button>
+              {session.micError !== 'lost' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    chrome.windows.create({
+                      url: chrome.runtime.getURL('permissions.html'),
+                      type: 'popup',
+                      width: 440,
+                      height: 360,
+                      focused: true,
+                    })
+                  }
+                >
+                  Allow microphone
+                </Button>
+              )}
             </AlertDescription>
           </Alert>
         )}

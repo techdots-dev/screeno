@@ -254,6 +254,7 @@ are checked by hand with the list below.
 
 - [ ] With no permission, "Allow microphone access" shows the browser prompt on the page and the panel stays open.
 - [ ] A spoken sentence plus tab sound are both in the file. With "No microphone" the voice is absent.
+- [ ] Unplug or disconnect the chosen microphone while recording: within a few seconds your voice carries on from the default microphone.
 - [ ] Mode, microphone, camera, quality and appearance are remembered after restarting the browser.
 
 **Camera**

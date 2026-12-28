@@ -44,6 +44,8 @@ export interface BackgroundApi {
   'delete-all-held': { req: Record<string, never>; res: { ok: boolean; deleted: number } };
   /** From the recorder, once a second. */
   tick: { req: { id: string; elapsedMs: number; bytes: number }; res: { ok: boolean } };
+  /** From the recorder: the microphone was lost part-way and could not be reopened, or is back. */
+  'mic-state': { req: { id: string; ok: boolean }; res: { ok: boolean } };
   /** From the recorder: the transcript has made progress. */
   'transcribe-update': {
     req: { id: string; progress: number; segments: Segment[]; etaSeconds?: number };
