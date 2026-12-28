@@ -209,7 +209,7 @@ SCREENO_TRANSCRIBE_E2E=1 npx playwright test transcript   # also tests real tran
 Load `.output/chrome-mv3` (or `.output/chrome-mv3-dev` while developing, which reloads itself) with Load unpacked as
 above. pnpm works too. Built with WXT, React, Tailwind and shadcn/ui, in TypeScript.
 
-To publish a new version, see `RELEASING.md`. Design notes are in `DECISIONS.md`, the capture spike in `SPIKE.md`, and the camera feature spec in `SPEC-camera.md`.
+What Screeno is for, and what it will not do, is in `PRODUCT.md`. To publish a new version, see `RELEASING.md`. Design notes are in `DECISIONS.md`, notes for AI coding tools in `CLAUDE.md`, the capture spike in `SPIKE.md`, and the camera feature spec in `SPEC-camera.md`.
 
 ## Tests
 
