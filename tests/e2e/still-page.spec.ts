@@ -66,7 +66,11 @@ test('a source that never gives a picture still gives a file with the sound', as
     const fit = fitVideoTrack(source, { width: 1280, height: 720 });
     const ctx = new AudioContext();
     await ctx.resume();
-    const audio = ctx.createMediaStreamDestination().stream.getAudioTracks()[0]!;
+    const dest = ctx.createMediaStreamDestination();
+    const silence = ctx.createConstantSource(); // as the recorder does
+    silence.connect(dest);
+    silence.start();
+    const audio = dest.stream.getAudioTracks()[0]!;
     const recorder = new MediaRecorder(new MediaStream([fit.track, audio]), {
       mimeType: 'video/webm',
     });
