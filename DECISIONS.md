@@ -69,3 +69,27 @@ The circle is placed in a miniature of the frame in the panel (Record view and t
 - If it cannot be reopened, the video goes on, the panel says the microphone was disconnected, and `mic-lost` is written to the local error log once.
 - Echo cancellation and noise suppression stay on. Without them the tab's sound, played through speakers, would be recorded a second time through the microphone.
 - Tested with simulated microphones (`tests/e2e/mic-reconnect.spec.ts`). A real device being unplugged is in the README manual checklist.
+
+## Google Meet prompt
+
+- On by default, with `https://meet.google.com/*` as a required site permission and a switch in Settings. It was first built off by default with an optional permission, but then nothing happens on Meet until someone finds the setting, which defeats the point of a prompt. This is the only site Screeno can access without asking. A browser may ask people to accept the new access when they update.
+- The prompt has no button to start. It points at the toolbar button, which starts at once while the prompt is up. `tabCapture` needs one of the four actions that grant `activeTab` (toolbar button, shortcut, context menu, omnibox); this is checked in Chromium's `tab_capture_api.cc`. Tested on Meet: it fails with site access alone, after a click in the page, and after `action.openPopup`.
+- Tried and dropped: a button in the page that opened the browser's share window. It meant picking a tab, and gave silent files when tab audio was off. Not built: `getDisplayMedia` with `preferCurrentTab` from a Screeno frame in the page. It works, with one question about that tab instead of a list, but the recording would have to run inside the Meet tab.
+- A meeting is recognised by its address (`/abc-defg-hij`) only. Meet's page is never read: its markup changes often, and not reading it is easier to promise. So the prompt also shows on the screen before joining.
+- Tab audio does not contain your own voice, so the microphone is always added, falling back to the default one. Being muted in Meet does not mute it. That is said in the README, the privacy page and Settings.
+- Every prompt is removed before any recording starts. It comes back, with the reason, if the start fails.
+- After Screeno is installed or reloaded, meetings already open get the prompt too, and one left by the replaced copy is swapped, because its buttons no longer work.
+- Turning off the banner on other tabs removes `<all_urls>`, and the browser then drops Google Meet as well, although it is a required permission (found by a test). It gives it back only through its own question, so the same click asks for Meet alone. If that is declined, the Meet switch shows off.
+- The microphone question comes from an invisible Screeno frame on the Meet page (`ask-mic.html`), so the browser shows its own question there and recording starts after the answer. A small Screeno window was tried first: in Brave a permission can last only as long as the page that asked, so it was gone when the window closed, and the next click asked again. The frame stays until the recorder has the microphone, for the same reason.
+- When your voice is missing, a small popup under the toolbar button (`meet-note.html`, through `action.openPopup`) says why. A note on the page would be in the video, and the panel cannot be opened there because the button stops the recording. The popup is unset again at once, so the next click still stops. Only if the browser does not open it, it is said on the page. It first opened after every start, to say how to stop, and was dropped as noise: the icon and the counter already show it.
+- **No microphone** is kept apart from "never chose": the stored setting is empty for the first and absent for the second, which gets the default microphone.
+- The recording stops when the tab's address leaves the meeting, because a forgotten recording also keeps the microphone on. The address is all Screeno looks at. If Meet keeps the address for a while after Leave, the recording runs on until it changes.
+
+## Blinking toolbar icon
+
+- While recording, the whole icon fades and returns once a second, driven by the recorder's tick, so no timer has to keep the service worker alive. Blinking only the dot was not chosen: the counter covers most of it. Paused is steady.
+- The browser cannot unset a tab's own icon. Tabs that once showed the arrow are remembered and drawn along with the common icon. Otherwise a tab the recording was moved to would not blink, and would stay red after the stop.
+
+## Still pages
+
+- A page that does not move gives one frame. If it arrived before `MediaRecorder` had started, the recorder waited for the next one and wrote an empty file, without the sound too (found by CI on Linux). `fitVideoTrack` now sends the last picture again after half a second without a new one.

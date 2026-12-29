@@ -27,6 +27,10 @@ export interface BackgroundApi {
     req: { tabId: number };
     res: { ok: boolean; cancelled?: boolean; error?: string };
   };
+  /** From the microphone question on Google Meet: it was answered, so start now. */
+  'meet-mic-answered': { req: Record<string, never>; res: { ok: boolean } };
+  /** From the prompt on Google Meet: do not ask again for this meeting. */
+  'meet-dismiss': { req: Record<string, never>; res: { ok: boolean } };
   pause: { req: Record<string, never>; res: { ok: boolean } };
   resume: { req: Record<string, never>; res: { ok: boolean } };
   'save-recording': { req: { id: string }; res: { ok: boolean; error?: string } };

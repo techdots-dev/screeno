@@ -18,6 +18,8 @@ export interface Session {
   camError?: string;
   /** Why the chosen microphone is not in the recording, when it could not be opened. */
   micError?: string;
+  /** Google Meet: the meeting's path (/abc-defg-hij). The recording stops when the tab leaves it. */
+  meeting?: string;
   /** Screen mode: the browser did not offer system audio. */
   noSystemAudio: boolean;
 }

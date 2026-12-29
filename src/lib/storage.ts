@@ -17,6 +17,8 @@ export interface LocalSchema {
   autoTranscripts: boolean;
   /** Show a banner on other tabs while a tab recording runs elsewhere. Needs access to all sites. */
   tabBanner: boolean;
+  /** Offer to record when a Google Meet meeting is open. */
+  offerMeet: boolean;
   /** Count 3, 2, 1 in the panel before recording starts. */
   countdown: boolean;
   /** The first-run guide has been read. */
@@ -38,6 +40,7 @@ export const DEFAULTS: LocalSchema = {
   theme: 'system',
   autoTranscripts: false,
   tabBanner: false,
+  offerMeet: true,
   countdown: false,
   welcomed: false,
   recordings: [],
@@ -99,6 +102,7 @@ export function useSetting<
     | 'theme'
     | 'autoTranscripts'
     | 'tabBanner'
+    | 'offerMeet'
     | 'countdown'
     | 'welcomed',
 >(key: K) {

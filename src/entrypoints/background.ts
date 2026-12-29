@@ -3,6 +3,14 @@ import { installErrorLog } from '@/lib/diagnostics';
 import { onTranscribeDone, onTranscribeUpdate, requestTranscript } from '@/background/transcribe';
 import { getSession } from '@/lib/storage';
 import { openPanel } from '@/background/panel';
+import {
+  dismissMeetPrompt,
+  onMeetSetting,
+  refreshMeetPrompts,
+  stopIfMeetingLeft,
+  startMeeting,
+  updateMeetPrompt,
+} from '@/background/meet-prompt';
 import { setCameraBubble } from '@/background/camera-bubble';
 import {
   onMicState,
@@ -42,6 +50,11 @@ export default defineBackground({
       stop: () => stopRecording(),
       'switch-tab': (m) => switchRecordingTab(m.tabId),
       'switch-picker': (m) => switchRecordingByPicker(m.tabId),
+      'meet-mic-answered': async (_m, sender) => ({ ok: await startMeeting(sender.tab, true) }),
+      'meet-dismiss': async (_m, sender) => {
+        await dismissMeetPrompt(sender.tab?.url);
+        return { ok: true };
+      },
       pause: () => pauseRecording(),
       resume: () => resumeRecording(),
       'save-recording': (m) => saveRecording(m.id),
@@ -96,18 +109,26 @@ export default defineBackground({
         s.tabId !== tab.id;
       if (elsewhere) await openPanel(tab);
       else if (s && s.status !== 'starting') await stopRecording();
-      else if (!s) await openPanel(tab);
+      else if (!s && !(await startMeeting(tab))) await openPanel(tab);
     });
     // A cue on tabs other than the recorded one, so there is a way to move the recording there.
     chrome.tabs.onActivated.addListener((a) => void updateTabCue(a.tabId));
     // A page load wipes the banner and the per-tab icon, so put the cue back.
-    chrome.tabs.onUpdated.addListener((tabId, info) => {
+    chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
       if (info.status === 'complete') void updateTabCue(tabId);
+      // Meet opens a meeting without loading a new page, so a changed address counts too.
+      if (info.status === 'complete' || info.url) {
+        void stopIfMeetingLeft(tabId, tab.url);
+        void updateMeetPrompt(tabId, tab.url);
+      }
     });
     chrome.windows.onFocusChanged.addListener(async (windowId) => {
       if (windowId === chrome.windows.WINDOW_ID_NONE) return;
       const [t] = await chrome.tabs.query({ active: true, windowId });
       if (t?.id !== undefined) await updateTabCue(t.id);
+    });
+    chrome.storage.local.onChanged.addListener((c) => {
+      if (c.offerMeet) void onMeetSetting(c.offerMeet.newValue === true);
     });
     chrome.commands.onCommand.addListener((c) => {
       if (c === 'toggle-recording') void toggleFromHotkey();
@@ -118,6 +139,7 @@ export default defineBackground({
       void cleanupSaved(tabId);
     });
     chrome.downloads.onChanged.addListener((d) => void onDownloadChanged(d));
+    chrome.runtime.onInstalled.addListener(() => void refreshMeetPrompts());
     chrome.runtime.onStartup.addListener(() => void reconcileOnBrowserStart());
     // A worker restart is not a browser restart: only reconcile when nothing is recording.
     void getSession().then((s) => (s ? undefined : reconcileOnBrowserStart()));

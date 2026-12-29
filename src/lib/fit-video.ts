@@ -13,6 +13,9 @@ export function supportsFitVideo(): boolean {
   );
 }
 
+/** How long a picture may stay unchanged before it is sent again. */
+const REPEAT_MS = 500;
+
 export function fitVideoTrack(
   source: MediaStreamTrack,
   size: { width: number; height: number },
@@ -36,9 +39,29 @@ export function fitVideoTrack(
   let offset = 0;
   let lastOut = -frameDuration;
   let rebase = false;
+  let lastAt = 0; // when the last frame went out, on the wall clock
+  let output: TransformStreamDefaultController<VideoFrame> | null = null;
+
+  // A page that does not move gives no new frames. The recorder needs one after it has started, or
+  // it writes nothing at all, not even the sound. So the last picture is sent again now and then.
+  const repeat = setInterval(() => {
+    const idle = performance.now() - lastAt;
+    if (!canvas || !output || idle < REPEAT_MS) return;
+    const frame = new VideoFrame(canvas, { timestamp: lastOut + idle * 1000 });
+    try {
+      output.enqueue(frame);
+      lastOut = frame.timestamp;
+      lastAt = performance.now();
+    } catch {
+      frame.close(); // between two sources, or stopped
+    }
+  }, REPEAT_MS);
 
   const makeTransform = () =>
     new TransformStream<VideoFrame, VideoFrame>({
+      start(controller) {
+        output = controller;
+      },
       transform(frame, controller) {
         try {
           if (rebase) {
@@ -62,7 +85,9 @@ export function fitVideoTrack(
             ctx.fillRect(0, 0, outW, outH);
           }
           ctx.drawImage(frame, r.x, r.y, r.w, r.h);
-          lastOut = frame.timestamp + offset;
+          // Never before a repeated frame: time in a video only moves forward.
+          lastOut = Math.max(frame.timestamp + offset, lastOut + 1000);
+          lastAt = performance.now();
           controller.enqueue(new VideoFrame(canvas, { timestamp: lastOut }));
         } finally {
           frame.close();
@@ -93,6 +118,7 @@ export function fitVideoTrack(
       pipe = run(next);
     },
     stop: () => {
+      clearInterval(repeat);
       generator.stop();
       current.stop();
     },

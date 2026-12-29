@@ -31,6 +31,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Welcome } from '@/components/welcome';
+import { MEET_SITE } from '@/lib/meet';
 import { useMicLevel } from '@/lib/mic-level';
 import { recordingMatches } from '@/lib/transcripts';
 import { Label } from '@/components/ui/label';
@@ -287,6 +288,7 @@ export function App() {
   const [theme, setTheme] = useSetting('theme');
   const [autoTranscripts, setAutoTranscripts] = useSetting('autoTranscripts');
   const [tabBanner, setTabBanner] = useSetting('tabBanner');
+  const [offerMeet, setOfferMeet] = useSetting('offerMeet');
   const [countdown, setCountdown] = useSetting('countdown');
   const [welcomed, setWelcomed, welcomedReady] = useSetting('welcomed');
   const [counting, setCounting] = useState<number | null>(null);
@@ -444,6 +446,8 @@ export function App() {
     if (!on) {
       await setTabBanner(false);
       await chrome.permissions.remove({ origins: ['<all_urls>'] }).catch(() => false);
+      // The browser takes Google Meet away with it, so ask for that one site again.
+      if (offerMeet) await toggleMeetPrompt(true);
       return;
     }
     const granted = await chrome.permissions
@@ -451,6 +455,14 @@ export function App() {
       .catch(() => false);
     if (granted) await setTabBanner(true);
     else toast.error('The browser did not give access, so the banner stays off.');
+  }
+
+  async function toggleMeetPrompt(on: boolean) {
+    // Screeno normally has this access already, and then the browser does not ask anything.
+    const granted = on && (await chrome.permissions.request(MEET_SITE).catch(() => false));
+    await setOfferMeet(granted);
+    if (on && !granted)
+      toast.error('The browser did not give access, so the Google Meet prompt is off.');
   }
 
   // A tab recording runs on another tab. This one can take over, in the same video.
@@ -766,6 +778,33 @@ export function App() {
               While a tab recording runs, other tabs show a small notice at the bottom. Turning it
               on asks the browser for access to all sites, only to show that notice. Off: the
               Screeno button changes instead.
+            </p>
+          </div>
+          <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <Label id="meet-label" className="text-sm font-medium">
+                Offer to record Google Meet
+              </Label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={offerMeet}
+                aria-labelledby="meet-label"
+                onClick={() => void toggleMeetPrompt(!offerMeet)}
+                className={`focus-visible:ring-ring/50 relative h-6 w-11 shrink-0 rounded-full outline-none transition-colors focus-visible:ring-[3px] ${
+                  offerMeet ? 'bg-foreground' : 'bg-muted-foreground/40'
+                }`}
+              >
+                <span
+                  className={`bg-background absolute top-0.5 left-0.5 size-5 rounded-full shadow transition-transform ${
+                    offerMeet ? 'translate-x-5' : ''
+                  }`}
+                />
+              </button>
+            </div>
+            <p className="text-muted-foreground text-xs">
+              Asks if you want to record when you open a meeting. Your microphone is recorded too,
+              even while you are muted in Meet. Tell the others before you record them.
             </p>
           </div>
           <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">

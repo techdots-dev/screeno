@@ -78,7 +78,7 @@ reopen the browser. Without this, Screen mode fails (Tab and Camera modes are no
    - **Camera** records only your camera and microphone.
 3. Optional: choose a **Microphone** and a **Camera**. The first time, pick "Allow microphone access" or "Allow camera
    access", and press Allow when the browser asks.
-4. Press **Start recording**. The panel closes and the toolbar icon turns red and counts the seconds.
+4. Press **Start recording**. The panel closes and the toolbar icon blinks red and counts the seconds.
 5. Press the **toolbar icon again to stop**. Your recording opens in a new tab (the recording page) and the file is saved
    to your Downloads folder, named like `Screeno 2026-12-13 10.15.30.mp4`.
 
@@ -120,6 +120,14 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
   | 1440p   | 2560x1440 | 16 Mbps       | 7.3 GB         |
   | 4K      | 3840x2160 | 32 Mbps       | 14.5 GB        |
 
+- **Google Meet:** when you open a meeting, Screeno asks "Do you want to record this meeting?" at the top right. **Click the
+  Screeno button in the toolbar** (or press `Alt+Shift+R`) and it starts at once, with everyone's sound and your own
+  microphone. The icon blinks red while it records. If your voice is missing, a small bubble under the button says why. Click the button
+  again to stop. The recording also stops and saves by itself when the tab leaves the meeting's page or is closed.
+  Screeno uses the microphone you chose in the panel, or your default one if you never chose; **No microphone** is
+  respected. Muting yourself in Meet does not mute the recording. The cross hides the question for that meeting, and the
+  Screeno button then opens the panel. **Settings > Offer to record Google Meet** turns it off for good. Tell the others
+  before you record them: Google Meet does not know that Screeno is recording.
 - **Settings > Appearance:** System, Light or Dark.
 - **Settings > Transcribe automatically:** off by default. Switch it on to get a transcript after every recording.
 - **Settings > Something wrong?** Report a problem (see below).
@@ -166,7 +174,7 @@ your clipboard.
 
 ## Permissions
 
-Screeno asks for only what it uses. It has no access to any website's content. Its only network request is the one-time speech model download for transcripts.
+Screeno asks for only what it uses. The only website it has access to is meet.google.com, to notice an open meeting and offer to record it. It does not read the page. Its only network request is the one-time speech model download for transcripts.
 
 | Permission       | Why                                                          |
 | ---------------- | ------------------------------------------------------------ |
@@ -177,6 +185,7 @@ Screeno asks for only what it uses. It has no access to any website's content. I
 | storage          | Remember your choices and track recordings kept for you      |
 | unlimitedStorage | Write long recordings to disk without a quota                |
 | downloads        | Save the finished file to Downloads                          |
+| meet.google.com  | Notice an open meeting and offer to record it                |
 
 ## Troubleshooting
 
@@ -228,11 +237,11 @@ are checked by hand with the list below.
 **Setup**
 
 - [ ] Load unpacked as in Install. The toolbar icon is the grey ring.
-- [ ] `chrome://extensions` lists exactly these permissions: tabCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. No site access (the all-sites access is optional and only appears if you turn on the banner in Settings).
+- [ ] `chrome://extensions` lists exactly these permissions: tabCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. Site access is meet.google.com only (access to all sites is optional and only appears if you turn on the banner in Settings).
 
 **Tab mode**
 
-- [ ] On a page with a playing video, click the icon: the panel opens on the page. Start recording: the panel closes, the icon turns red, the badge counts.
+- [ ] On a page with a playing video, click the icon: the panel opens on the page. Start recording: the panel closes, the icon blinks red once a second, the badge counts. Paused: the icon is steady. Stopped: it is grey again, also on a tab the recording was moved to.
 - [ ] The tab stays audible while recording.
 - [ ] Click the icon: the recording stops, the recording page opens, the file plays and seeking works, and "Saved to Downloads" appears with no dialog.
 - [ ] Show in folder opens the file. The name is `Screeno YYYY-MM-DD HH.mm.ss.mp4`. Copy file path puts the full path on the clipboard.
@@ -250,6 +259,20 @@ are checked by hand with the list below.
 - [ ] Start recording: the browser's picker opens over the page. Cancel: nothing starts.
 - [ ] Pick a screen, window or tab. Stop sharing from the browser bar: the file saves.
 - [ ] Mac without Screen Recording permission: the message names the System Settings steps.
+
+**Google Meet prompt**
+
+- [ ] Open a real meeting, with no setting changed: the prompt shows at the top right and does not cover Meet's buttons.
+- [ ] Click the Screeno button: recording starts at once with no other window. The prompt is not in the video, and both the others and you are heard. You still hear the others while recording.
+- [ ] The same with `Alt+Shift+R`.
+- [ ] With Screeno not pinned, the prompt mentions the puzzle icon.
+- [ ] With no microphone allowed yet: the browser asks on the Meet page, with no extra window. Allow: recording starts by itself and your voice is in the video. Block: it records without your voice.
+- [ ] With the microphone blocked, or No microphone chosen, a bubble under the Screeno button says that your voice is missing. It is not in the video, and one click on the button still stops the recording. With a working microphone there is no bubble.
+- [ ] Press Leave in Meet: note when the recording stops and saves. Reloading the meeting does not stop it.
+- [ ] Press the cross: the prompt stays away for that meeting, and the Screeno button opens the panel.
+- [ ] Reload Screeno with a meeting open: the prompt shows there and works.
+- [ ] Turn it off in Settings: the prompt goes away and does not come back.
+- [ ] Turn the banner on other tabs on, then off: the browser asks for meet.google.com. Allow it: the prompt still shows on a meeting.
 
 **Microphone**
 

@@ -7,8 +7,9 @@ import { setCameraBubble } from './camera-bubble';
 import { getLocal, getSession, setSession } from '@/lib/storage';
 import { privateFileName, type Mode, type Session } from '@/lib/types';
 import { closeOffscreenIfIdle, ensureOffscreen } from './offscreen';
-import { showIdle, showRecording } from './icon';
+import { followIcon, iconPath, showIdle, showRecording } from './icon';
 import { openPanelOnActiveTab } from './panel';
+import { removeMeetPrompts, showMeetNote, startMeeting } from './meet-prompt';
 import { recordingPageUrl, saveRecording } from './saving';
 import { enqueueTranscript } from './transcribe';
 import { logError } from '@/lib/diagnostics';
@@ -27,8 +28,10 @@ export async function startRecording(req: {
   micDeviceId: string;
   cameraDeviceId: string;
   tabId?: number;
+  meeting?: string;
 }): Promise<StartResult> {
   if (await getSession()) return { ok: false, error: 'A recording is already running.' };
+  await removeMeetPrompts();
 
   let streamId = '';
   const withAudio = true;
@@ -72,6 +75,7 @@ export async function startRecording(req: {
     micOn: Boolean(req.micDeviceId),
     cameraOn: Boolean(req.cameraDeviceId) || req.mode === 'camera',
     noSystemAudio: false,
+    meeting: req.meeting,
   };
   await setSession(session);
   // The stream ID is single use and expires within seconds, so it goes straight to the recorder.
@@ -135,12 +139,6 @@ export async function startRecording(req: {
  * with an arrow and a tooltip: click it to record that tab instead.
  */
 const CUES = 'cueTabs';
-const iconPath = (kind: 'idle' | 'rec' | 'switch') => ({
-  16: `icon/${kind}-16.png`,
-  32: `icon/${kind}-32.png`,
-  48: `icon/${kind}-48.png`,
-  128: `icon/${kind}-128.png`,
-});
 
 export async function updateTabCue(tabId: number) {
   const s = await getSession();
@@ -153,7 +151,10 @@ export async function updateTabCue(tabId: number) {
     if (other) {
       // The banner when it is on and works on this page. Otherwise the button itself changes.
       const banner = (await bannerAllowed()) && (await showBanner(tabId));
-      if (!banner) await chrome.action.setIcon({ tabId, path: iconPath('switch') });
+      if (!banner) {
+        await followIcon(tabId, false);
+        await chrome.action.setIcon({ tabId, path: iconPath('switch') });
+      }
       await chrome.action.setTitle({ tabId, title: 'Screeno: click to record this tab instead' });
       const marked = ((await chrome.storage.session.get(CUES))[CUES] as number[] | undefined) ?? [];
       if (!marked.includes(tabId)) await chrome.storage.session.set({ [CUES]: [...marked, tabId] });
@@ -171,6 +172,7 @@ export async function updateTabCue(tabId: number) {
 async function clearCue(tabId: number, kind: 'idle' | 'rec') {
   await removeBanner(tabId);
   await chrome.action.setIcon({ tabId, path: iconPath(kind) });
+  await followIcon(tabId, true);
   await chrome.action.setTitle({
     tabId,
     title: chrome.runtime.getManifest().action?.default_title ?? 'Screeno',
@@ -208,7 +210,7 @@ export const switchRecordingTab = (tabId: number): Promise<{ ok: boolean; error?
     }
     const r = await sendToRecorder('rec-switch', { id: s.id, streamId, withAudio: true });
     if (!r.ok) return { ok: false, error: r.error ?? 'Could not switch the recording.' };
-    await setSession({ ...s, tabId });
+    await setSession({ ...s, tabId, meeting: undefined });
     await clearTabCues('rec');
     // The round camera goes along, to the tab that is now recorded.
     if (s.cameraOn) {
@@ -243,7 +245,7 @@ export async function switchRecordingByPicker(
   }
   await serial(async () => {
     const cur = await getSession();
-    if (cur?.id === s.id) await setSession({ ...cur, tabId });
+    if (cur?.id === s.id) await setSession({ ...cur, tabId, meeting: undefined });
   });
   await clearTabCues('rec');
   if (s.cameraOn) {
@@ -324,7 +326,10 @@ export const onTick = (id: string, elapsedMs: number, bytes: number) =>
 export const onMicState = (id: string, ok: boolean) =>
   serial(async () => {
     const s = await getSession();
-    if (s?.id === id) await setSession({ ...s, micOn: ok, micError: ok ? undefined : 'lost' });
+    if (s?.id !== id) return;
+    await setSession({ ...s, micOn: ok, micError: ok ? undefined : 'lost' });
+    // In a meeting the toolbar button stops the recording, so the panel is not there to say it.
+    if (!ok && s.meeting && s.tabId !== null) await showMeetNote(s.tabId);
   });
 
 /** The recorded tab closed. */
@@ -346,6 +351,8 @@ export async function toggleFromHotkey() {
     await stopRecording();
     return;
   }
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (await startMeeting(tab)) return;
   const mode = await getLocal('mode');
   if (mode === 'screen') {
     // The screen picker needs a click, so open the popup instead.
