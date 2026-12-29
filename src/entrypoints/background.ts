@@ -7,6 +7,7 @@ import {
   dismissMeetPrompt,
   onMeetSetting,
   refreshMeetPrompts,
+  stopIfMeetingLeft,
   startMeeting,
   updateMeetPrompt,
 } from '@/background/meet-prompt';
@@ -116,7 +117,10 @@ export default defineBackground({
     chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
       if (info.status === 'complete') void updateTabCue(tabId);
       // Meet opens a meeting without loading a new page, so a changed address counts too.
-      if (info.status === 'complete' || info.url) void updateMeetPrompt(tabId, tab.url);
+      if (info.status === 'complete' || info.url) {
+        void stopIfMeetingLeft(tabId, tab.url);
+        void updateMeetPrompt(tabId, tab.url);
+      }
     });
     chrome.windows.onFocusChanged.addListener(async (windowId) => {
       if (windowId === chrome.windows.WINDOW_ID_NONE) return;

@@ -259,18 +259,79 @@ test('when the meeting cannot be recorded, the prompt says why', async () => {
   });
 });
 
+/** What the bubble under the toolbar button says, once the browser has opened it. */
+async function bubble(panel: Page) {
+  await expect
+    .poll(() =>
+      panel.evaluate(async () => {
+        const open = await chrome.runtime.getContexts({ contextTypes: ['POPUP' as never] });
+        return open.map((c) => c.documentUrl).join();
+      }),
+    )
+    .toContain('meet-note.html');
+  // The bubble itself is out of reach for a test, so the same page is read in a tab.
+  const page = await panel.context().newPage();
+  await page.goto(panel.url().replace(/panel\.html.*/, 'meet-note.html'));
+  await page.waitForTimeout(300);
+  const text = await page.locator('main').innerText();
+  await page.screenshot({ path: path.resolve('test-results/meet-note.png') });
+  await page.close();
+  return text;
+}
+
+test('"No microphone" chosen in Screeno is respected, and said', async () => {
+  test.setTimeout(60_000);
+  await meetingWithSound({ mic: true, capture: true }, async (_meet, panel, clickToolbar) => {
+    await panel.evaluate(() => chrome.storage.local.set({ micDeviceId: '' }));
+    await clickToolbar();
+    expect(await sessionOf(panel)).toMatchObject({ status: 'recording', micOn: false });
+    expect(await bubble(panel)).toContain('No microphone is chosen');
+  });
+});
+
+for (const to of ['/landing', 'another site'] as const) {
+  test(`leaving the meeting stops and saves the recording (${to})`, async () => {
+    test.setTimeout(60_000);
+    await meetingWithSound({ mic: true, capture: true }, async (meet, panel, clickToolbar) => {
+      await clickToolbar();
+      await meet.waitForTimeout(1500);
+      // A reload is not leaving.
+      await meet.reload();
+      await meet.waitForTimeout(1000);
+      expect(await sessionOf(panel)).toMatchObject({ status: 'recording' });
+      const opened = meet
+        .context()
+        .waitForEvent('page', (p) => p.url().includes('recording.html?id='));
+      if (to === '/landing') await meet.evaluate(() => history.pushState({}, '', '/landing'));
+      else await meet.goto('https://example.com/');
+      await expect((await opened).getByText('Saved to Downloads.')).toBeVisible({
+        timeout: 20_000,
+      });
+      expect(await sessionOf(panel)).toBeNull();
+    });
+  });
+}
+
 for (const answer of ['allow', 'block'] as const) {
   test(`first meeting: the browser asks for the microphone on the page, answer ${answer}`, async () => {
     test.setTimeout(60_000);
     const mic = answer === 'allow' ? 'ask' : false;
     await meetingWithSound({ mic, capture: true }, async (meet, panel, clickToolbar) => {
-      const pages = meet.context().pages().length;
       await clickToolbar();
       // Recording starts by itself after the answer, also without the microphone.
       await expect
         .poll(() => sessionOf(panel), { timeout: 15_000 })
         .toMatchObject({ status: 'recording', mode: 'tab', micOn: answer === 'allow' });
-      expect(meet.context().pages()).toHaveLength(pages); // no window of our own
+      const urls = meet
+        .context()
+        .pages()
+        .map((p) => p.url());
+      expect(urls.join()).not.toContain('permissions.html'); // no window of our own
+      // The bubble under the toolbar button says how to stop, and that a voice is missing.
+      const note = await bubble(panel);
+      expect(note).toContain('Click the Screeno button to stop.');
+      if (answer === 'allow') expect(note).not.toContain('Your voice is not recorded');
+      else expect(note).toContain('the browser blocked the microphone');
       await expect(meet.locator('#screeno-ask-mic')).toHaveCount(0);
     });
   });

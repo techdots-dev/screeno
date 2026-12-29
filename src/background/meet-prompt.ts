@@ -6,10 +6,10 @@
  * after its toolbar button or shortcut was used there. So while the prompt is up, the toolbar
  * button starts the recording at once.
  */
-import { isMeetingUrl, MEET_SITE } from '@/lib/meet';
+import { isMeetingUrl, leftMeeting, MEET_SITE, missingVoice } from '@/lib/meet';
 import { getLocal, getSession } from '@/lib/storage';
 import { PILL_CSS } from './pill-style';
-import { startRecording } from './recording';
+import { startRecording, stopRecording } from './recording';
 
 /** Meetings where the prompt was closed. In memory only, gone when the browser closes. */
 const DISMISSED = 'meetDismissed';
@@ -41,7 +41,7 @@ export async function updateMeetPrompt(tabId: number, url: string | undefined, p
     ? 'Click the Screeno button in the toolbar'
     : 'Click the puzzle icon in the toolbar, then Screeno';
   await chrome.scripting
-    .executeScript({ target: { tabId }, func: addPrompt, args: [PILL_CSS, how, problem] })
+    .executeScript({ target: { tabId }, func: addPrompt, args: [PILL_CSS, how, problem, 0] })
     .catch(() => {});
 }
 
@@ -94,8 +94,9 @@ export async function startMeeting(
   micAnswered = false,
 ): Promise<boolean> {
   if (tab?.id === undefined || !isMeetingUrl(tab.url) || !(await offered(tab.url))) return false;
+  const mic = await chosenMic();
   await dropFrom(tab.id);
-  if (!micAnswered && !(await micAllowed())) {
+  if (mic && !micAnswered && !(await micAllowed())) {
     // The browser asks on the page. The answer comes back as a message, and then this runs again.
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
@@ -109,15 +110,56 @@ export async function startMeeting(
   const res = await startRecording({
     mode: 'tab',
     tabId: tab.id,
-    micDeviceId: (await getLocal('micDeviceId')) || 'default',
+    micDeviceId: mic,
     cameraDeviceId: '',
+    meeting: new URL(tab.url!).pathname,
   });
   // The recorder has the microphone now, so the question can go.
   await chrome.scripting
     .executeScript({ target: { tabId: tab.id }, func: dropMicQuestion })
     .catch(() => {});
-  if (!res.ok) await updateMeetPrompt(tab.id, tab.url, res.error ?? 'Recording could not start.');
+  if (res.ok) await showMeetNote(tab.id);
+  else await updateMeetPrompt(tab.id, tab.url, res.error ?? 'Recording could not start.');
   return true;
+}
+
+/** "No microphone" in the panel is respected. Someone who never chose gets the default one. */
+async function chosenMic(): Promise<string> {
+  const { micDeviceId } = await chrome.storage.local.get('micDeviceId');
+  return typeof micDeviceId === 'string' ? micDeviceId : 'default';
+}
+
+/**
+ * A small bubble under the toolbar button: how to stop, and whether your voice is missing. If the
+ * browser does not open it, a missing voice is said on the page, although that is in the video.
+ */
+export async function showMeetNote(tabId: number) {
+  try {
+    await chrome.action.setPopup({ tabId, popup: 'meet-note.html' });
+    const { windowId } = await chrome.tabs.get(tabId);
+    await chrome.action.openPopup({ windowId });
+  } catch {
+    const text = missingVoice(await getSession());
+    if (text) {
+      await chrome.scripting
+        .executeScript({ target: { tabId }, func: addPrompt, args: [PILL_CSS, '', text, 8] })
+        .catch(() => {});
+    }
+  } finally {
+    // For this once: the next click on the button must stop the recording.
+    await chrome.action.setPopup({ tabId, popup: '' }).catch(() => {});
+  }
+}
+
+/** The recorded tab went somewhere else than its meeting: stop and save. */
+export async function stopIfMeetingLeft(tabId: number, url: string | undefined) {
+  const s = await getSession();
+  if (!s?.meeting || s.tabId !== tabId) return;
+  // Without an address the tab is on another site, unless the access to Meet was taken away.
+  const left = url
+    ? leftMeeting(s.meeting, url)
+    : await chrome.permissions.contains(MEET_SITE).catch(() => false);
+  if (left) await stopRecording(s.id);
 }
 
 async function micAllowed(): Promise<boolean> {
@@ -149,7 +191,7 @@ function dropPrompt() {
 }
 
 /** Runs inside the page. Must be self-contained. */
-function addPrompt(css: string, how: string, problem: string) {
+function addPrompt(css: string, how: string, problem: string, seconds: number) {
   const id = 'screeno-meet';
   const existing = document.getElementById(id);
   if (existing && !problem) return;
@@ -186,6 +228,12 @@ function addPrompt(css: string, how: string, problem: string) {
   const sub = root.querySelector('.sub')!;
   sub.textContent = problem || how;
   if (problem) sub.className = 'sub problem';
+  if (seconds) {
+    // A note during a recording, not a question.
+    root.querySelector('b')!.textContent = 'Recording this meeting';
+    root.querySelector('.up')!.remove();
+    setTimeout(() => host.remove(), seconds * 1000);
+  }
   root.querySelector('.x')?.addEventListener('click', () => {
     host.remove();
     void chrome.runtime.sendMessage({ target: 'background', type: 'meet-dismiss' });

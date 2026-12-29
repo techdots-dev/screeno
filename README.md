@@ -122,9 +122,11 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
 
 - **Google Meet:** when you open a meeting, Screeno asks "Do you want to record this meeting?" at the top right. **Click the
   Screeno button in the toolbar** (or press `Alt+Shift+R`) and it starts at once, with everyone's sound and your own
-  microphone (the one chosen in Screeno, or your default one). Click it again to stop. Muting yourself in Meet does not
-  mute the recording. The cross hides the question for that meeting, and the Screeno button then opens the panel, where
-  you can record without a microphone. **Settings > Offer to record Google Meet** turns it off for good. Tell the others
+  microphone. A small bubble under the button says how to stop, and tells you if your voice is missing. Click the button
+  again to stop. The recording also stops and saves by itself when the tab leaves the meeting's page or is closed.
+  Screeno uses the microphone you chose in the panel, or your default one if you never chose; **No microphone** is
+  respected. Muting yourself in Meet does not mute the recording. The cross hides the question for that meeting, and the
+  Screeno button then opens the panel. **Settings > Offer to record Google Meet** turns it off for good. Tell the others
   before you record them: Google Meet does not know that Screeno is recording.
 - **Settings > Appearance:** System, Light or Dark.
 - **Settings > Transcribe automatically:** off by default. Switch it on to get a transcript after every recording.
@@ -265,6 +267,8 @@ are checked by hand with the list below.
 - [ ] The same with `Alt+Shift+R`.
 - [ ] With Screeno not pinned, the prompt mentions the puzzle icon.
 - [ ] With no microphone allowed yet: the browser asks on the Meet page, with no extra window. Allow: recording starts by itself and your voice is in the video. Block: it records without your voice.
+- [ ] The bubble under the Screeno button opens after the start, is not in the video, and one click on the button still stops the recording. With the microphone blocked, or No microphone chosen, it says that your voice is missing.
+- [ ] Press Leave in Meet: note when the recording stops and saves. Reloading the meeting does not stop it.
 - [ ] Press the cross: the prompt stays away for that meeting, and the Screeno button opens the panel.
 - [ ] Reload Screeno with a meeting open: the prompt shows there and works.
 - [ ] Turn it off in Settings: the prompt goes away and does not come back.

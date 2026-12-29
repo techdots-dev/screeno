@@ -81,6 +81,9 @@ The circle is placed in a miniature of the frame in the panel (Record view and t
 - After Screeno is installed or reloaded, meetings already open get the prompt too, and one left by the replaced copy is swapped, because its buttons no longer work.
 - Turning off the banner on other tabs removes `<all_urls>`, and the browser then drops Google Meet as well, although it is a required permission (found by a test). It gives it back only through its own question, so the same click asks for Meet alone. If that is declined, the Meet switch shows off.
 - The microphone question comes from an invisible Screeno frame on the Meet page (`ask-mic.html`), so the browser shows its own question there and recording starts after the answer. A small Screeno window was tried first: in Brave a permission can last only as long as the page that asked, so it was gone when the window closed, and the next click asked again. The frame stays until the recorder has the microphone, for the same reason.
+- After the start, a small popup under the toolbar button (`meet-note.html`, through `action.openPopup`) says how to stop and whether your voice is missing. A note on the page would be in the video, and the panel cannot be opened there because the button stops the recording. The popup is unset again at once, so the next click still stops. Only if the browser does not open it, a missing voice is said on the page.
+- **No microphone** is kept apart from "never chose": the stored setting is empty for the first and absent for the second, which gets the default microphone.
+- The recording stops when the tab's address leaves the meeting, because a forgotten recording also keeps the microphone on. The address is all Screeno looks at. If Meet keeps the address for a while after Leave, the recording runs on until it changes.
 
 ## Still pages
 

@@ -9,7 +9,7 @@ import { privateFileName, type Mode, type Session } from '@/lib/types';
 import { closeOffscreenIfIdle, ensureOffscreen } from './offscreen';
 import { showIdle, showRecording } from './icon';
 import { openPanelOnActiveTab } from './panel';
-import { removeMeetPrompts, startMeeting } from './meet-prompt';
+import { removeMeetPrompts, showMeetNote, startMeeting } from './meet-prompt';
 import { recordingPageUrl, saveRecording } from './saving';
 import { enqueueTranscript } from './transcribe';
 import { logError } from '@/lib/diagnostics';
@@ -28,6 +28,7 @@ export async function startRecording(req: {
   micDeviceId: string;
   cameraDeviceId: string;
   tabId?: number;
+  meeting?: string;
 }): Promise<StartResult> {
   if (await getSession()) return { ok: false, error: 'A recording is already running.' };
   await removeMeetPrompts();
@@ -74,6 +75,7 @@ export async function startRecording(req: {
     micOn: Boolean(req.micDeviceId),
     cameraOn: Boolean(req.cameraDeviceId) || req.mode === 'camera',
     noSystemAudio: false,
+    meeting: req.meeting,
   };
   await setSession(session);
   // The stream ID is single use and expires within seconds, so it goes straight to the recorder.
@@ -210,7 +212,7 @@ export const switchRecordingTab = (tabId: number): Promise<{ ok: boolean; error?
     }
     const r = await sendToRecorder('rec-switch', { id: s.id, streamId, withAudio: true });
     if (!r.ok) return { ok: false, error: r.error ?? 'Could not switch the recording.' };
-    await setSession({ ...s, tabId });
+    await setSession({ ...s, tabId, meeting: undefined });
     await clearTabCues('rec');
     // The round camera goes along, to the tab that is now recorded.
     if (s.cameraOn) {
@@ -245,7 +247,7 @@ export async function switchRecordingByPicker(
   }
   await serial(async () => {
     const cur = await getSession();
-    if (cur?.id === s.id) await setSession({ ...cur, tabId });
+    if (cur?.id === s.id) await setSession({ ...cur, tabId, meeting: undefined });
   });
   await clearTabCues('rec');
   if (s.cameraOn) {
@@ -326,7 +328,10 @@ export const onTick = (id: string, elapsedMs: number, bytes: number) =>
 export const onMicState = (id: string, ok: boolean) =>
   serial(async () => {
     const s = await getSession();
-    if (s?.id === id) await setSession({ ...s, micOn: ok, micError: ok ? undefined : 'lost' });
+    if (s?.id !== id) return;
+    await setSession({ ...s, micOn: ok, micError: ok ? undefined : 'lost' });
+    // In a meeting the toolbar button stops the recording, so the panel is not there to say it.
+    if (!ok && s.meeting && s.tabId !== null) await showMeetNote(s.tabId);
   });
 
 /** The recorded tab closed. */
