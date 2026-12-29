@@ -288,7 +288,7 @@ export function App() {
   const [theme, setTheme] = useSetting('theme');
   const [autoTranscripts, setAutoTranscripts] = useSetting('autoTranscripts');
   const [tabBanner, setTabBanner] = useSetting('tabBanner');
-  const [meetPrompt, setMeetPrompt] = useSetting('meetPrompt');
+  const [offerMeet, setOfferMeet] = useSetting('offerMeet');
   const [countdown, setCountdown] = useSetting('countdown');
   const [welcomed, setWelcomed, welcomedReady] = useSetting('welcomed');
   const [counting, setCounting] = useState<number | null>(null);
@@ -446,8 +446,8 @@ export function App() {
     if (!on) {
       await setTabBanner(false);
       await chrome.permissions.remove({ origins: ['<all_urls>'] }).catch(() => false);
-      // Access to all sites covered Google Meet too, so the Meet prompt asks for its own.
-      if (meetPrompt) await toggleMeetPrompt(true);
+      // The browser takes Google Meet away with it, so ask for that one site again.
+      if (offerMeet) await toggleMeetPrompt(true);
       return;
     }
     const granted = await chrome.permissions
@@ -458,9 +458,9 @@ export function App() {
   }
 
   async function toggleMeetPrompt(on: boolean) {
-    // Turning it off gives the access back, once open meetings are cleared (see onMeetSetting).
+    // Screeno normally has this access already, and then the browser does not ask anything.
     const granted = on && (await chrome.permissions.request(MEET_SITE).catch(() => false));
-    await setMeetPrompt(granted);
+    await setOfferMeet(granted);
     if (on && !granted)
       toast.error('The browser did not give access, so the Google Meet prompt is off.');
   }
@@ -788,23 +788,22 @@ export function App() {
               <button
                 type="button"
                 role="switch"
-                aria-checked={meetPrompt}
+                aria-checked={offerMeet}
                 aria-labelledby="meet-label"
-                onClick={() => void toggleMeetPrompt(!meetPrompt)}
+                onClick={() => void toggleMeetPrompt(!offerMeet)}
                 className={`focus-visible:ring-ring/50 relative h-6 w-11 shrink-0 rounded-full outline-none transition-colors focus-visible:ring-[3px] ${
-                  meetPrompt ? 'bg-foreground' : 'bg-muted-foreground/40'
+                  offerMeet ? 'bg-foreground' : 'bg-muted-foreground/40'
                 }`}
               >
                 <span
                   className={`bg-background absolute top-0.5 left-0.5 size-5 rounded-full shadow transition-transform ${
-                    meetPrompt ? 'translate-x-5' : ''
+                    offerMeet ? 'translate-x-5' : ''
                   }`}
                 />
               </button>
             </div>
             <p className="text-muted-foreground text-xs">
-              Shows a small prompt when you open a meeting. Turning it on asks the browser for
-              access to meet.google.com only. Tell the others before you record them.
+              Shows a small prompt when you open a meeting. Tell the others before you record them.
             </p>
           </div>
           <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">

@@ -120,10 +120,10 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
   | 1440p   | 2560x1440 | 16 Mbps       | 7.3 GB         |
   | 4K      | 3840x2160 | 32 Mbps       | 14.5 GB        |
 
-- **Settings > Offer to record Google Meet** (off by default) shows a small "Record this meeting?" prompt when you open a
+- **Google Meet:** Screeno shows a small "Record this meeting?" prompt when you open a
   meeting. **Record** opens the browser's share window: pick the Meet tab and keep its tab audio on, or the others will
   not be heard. Your own voice is included only if you have chosen a microphone in Screeno. The cross hides the prompt
-  for that meeting. Turning it on asks the browser for access to meet.google.com only; turning it off gives it back.
+  for that meeting. **Settings > Offer to record Google Meet** turns it off for good.
   Tell the others before you record them: Google Meet does not know that Screeno is recording.
 - **Settings > Appearance:** System, Light or Dark.
 - **Settings > Transcribe automatically:** off by default. Switch it on to get a transcript after every recording.
@@ -171,7 +171,7 @@ your clipboard.
 
 ## Permissions
 
-Screeno asks for only what it uses. It has no access to any website's content. Its only network request is the one-time speech model download for transcripts.
+Screeno asks for only what it uses. The only website it has access to is meet.google.com, to notice an open meeting and offer to record it. It does not read the page. Its only network request is the one-time speech model download for transcripts.
 
 | Permission       | Why                                                          |
 | ---------------- | ------------------------------------------------------------ |
@@ -182,6 +182,7 @@ Screeno asks for only what it uses. It has no access to any website's content. I
 | storage          | Remember your choices and track recordings kept for you      |
 | unlimitedStorage | Write long recordings to disk without a quota                |
 | downloads        | Save the finished file to Downloads                          |
+| meet.google.com  | Notice an open meeting and offer to record it                |
 
 ## Troubleshooting
 
@@ -233,7 +234,7 @@ are checked by hand with the list below.
 **Setup**
 
 - [ ] Load unpacked as in Install. The toolbar icon is the grey ring.
-- [ ] `chrome://extensions` lists exactly these permissions: tabCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. No site access (access to all sites, or to meet.google.com, is optional and only appears if you turn on the banner or the Google Meet prompt in Settings).
+- [ ] `chrome://extensions` lists exactly these permissions: tabCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. Site access is meet.google.com only (access to all sites is optional and only appears if you turn on the banner in Settings).
 
 **Tab mode**
 
@@ -258,11 +259,12 @@ are checked by hand with the list below.
 
 **Google Meet prompt**
 
-- [ ] Turn it on in Settings: the browser asks for meet.google.com only. Open a real meeting: the prompt shows at the top and does not cover Meet's buttons.
+- [ ] Open a real meeting, with no setting changed: the prompt shows at the top and does not cover Meet's buttons.
 - [ ] Press Record and pick the Meet tab with tab audio on: the prompt is not in the video, and both the others and your microphone are heard.
 - [ ] Close the share window without choosing: the prompt comes back. Press the cross: it stays away for that meeting.
-- [ ] Turn it off: the prompt goes away and the site access is gone from the extensions page.
-- [ ] With the banner and the Meet prompt both on, turn the banner off: the Meet prompt still works or says it is off.
+- [ ] Reload Screeno with a meeting open: the prompt shows there and its buttons work.
+- [ ] Turn it off in Settings: the prompt goes away and does not come back.
+- [ ] Turn the banner on other tabs on, then off: the browser asks for meet.google.com. Allow it: the prompt still shows on a meeting.
 
 **Microphone**
 

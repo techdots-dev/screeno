@@ -1,6 +1,5 @@
 /**
- * An optional prompt on Google Meet: "Record this meeting?". Off by default. Turning it on in
- * Settings asks the browser for access to meet.google.com only.
+ * A prompt on Google Meet: "Record this meeting?". On by default, with a switch in Settings.
  *
  * The browser lets an extension capture a tab directly only after its toolbar button was used
  * there, so the Record button opens the browser's share window, with tabs listed first.
@@ -8,7 +7,6 @@
 import type { StartResult } from '@/lib/messages';
 import { isMeetingUrl, MEET_SITE } from '@/lib/meet';
 import { getLocal, getSession } from '@/lib/storage';
-import { ALL_SITES } from './tab-banner';
 import { PILL_CSS } from './pill-style';
 import { startRecording } from './recording';
 
@@ -17,8 +15,9 @@ const DISMISSED = 'meetDismissed';
 const dismissed = async () =>
   ((await chrome.storage.session.get(DISMISSED))[DISMISSED] as string[] | undefined) ?? [];
 
+/** The browser lets people take a site away from an extension, so the access is checked too. */
 async function allowed(): Promise<boolean> {
-  if (!(await getLocal('meetPrompt'))) return false;
+  if (!(await getLocal('offerMeet'))) return false;
   return chrome.permissions.contains(MEET_SITE).catch(() => false);
 }
 
@@ -55,9 +54,18 @@ export async function onMeetSetting(on: boolean) {
     if (on) await updateMeetPrompt(t.id, t.url);
     else await dropFrom(t.id);
   }
-  // Give the access back, unless the banner on other tabs still needs all sites.
-  if (!on && !(await chrome.permissions.contains(ALL_SITES)))
-    await chrome.permissions.remove(MEET_SITE).catch(() => false);
+}
+
+/**
+ * Meetings that were open before Screeno was installed, updated or switched on. A prompt left by
+ * the copy of Screeno that was just replaced has dead buttons, so it is swapped for a new one.
+ */
+export async function refreshMeetPrompts() {
+  for (const t of await meetTabs()) {
+    if (t.id === undefined) continue;
+    await dropFrom(t.id);
+    await updateMeetPrompt(t.id, t.url);
+  }
 }
 
 export async function dismissMeetPrompt(url: string | undefined) {

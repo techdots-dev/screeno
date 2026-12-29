@@ -7,6 +7,7 @@ import {
   dismissMeetPrompt,
   onMeetSetting,
   recordMeeting,
+  refreshMeetPrompts,
   updateMeetPrompt,
 } from '@/background/meet-prompt';
 import { setCameraBubble } from '@/background/camera-bubble';
@@ -123,7 +124,7 @@ export default defineBackground({
       if (t?.id !== undefined) await updateTabCue(t.id);
     });
     chrome.storage.local.onChanged.addListener((c) => {
-      if (c.meetPrompt) void onMeetSetting(c.meetPrompt.newValue === true);
+      if (c.offerMeet) void onMeetSetting(c.offerMeet.newValue === true);
     });
     chrome.commands.onCommand.addListener((c) => {
       if (c === 'toggle-recording') void toggleFromHotkey();
@@ -134,6 +135,7 @@ export default defineBackground({
       void cleanupSaved(tabId);
     });
     chrome.downloads.onChanged.addListener((d) => void onDownloadChanged(d));
+    chrome.runtime.onInstalled.addListener(() => void refreshMeetPrompts());
     chrome.runtime.onStartup.addListener(() => void reconcileOnBrowserStart());
     // A worker restart is not a browser restart: only reconcile when nothing is recording.
     void getSession().then((s) => (s ? undefined : reconcileOnBrowserStart()));

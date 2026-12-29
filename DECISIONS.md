@@ -72,9 +72,10 @@ The circle is placed in a miniature of the frame in the panel (Record view and t
 
 ## Google Meet prompt
 
-- Off by default. It asks for `https://meet.google.com/*` when switched on, a part of the `<all_urls>` that is already an optional permission, so the default install is unchanged. Chosen over a manifest content script, which would need site access for everyone.
+- On by default, with `https://meet.google.com/*` as a required site permission and a switch in Settings. It was first built off by default with an optional permission, but then nothing happens on Meet until someone finds the setting, which defeats the point of a prompt. This is the only site Screeno can access without asking. A browser may ask people to accept the new access when they update.
 - **Record** opens the browser's share window (`getDisplayMedia`, tabs listed first), not `tabCapture`: a click inside a page does not count as using the extension on that tab, even with site access. The cost is one more pick, and the others are heard only if tab audio is on, so the prompt says so.
 - A meeting is recognised by its address (`/abc-defg-hij`) only. Meet's page is never read: its markup changes often, and not reading it is easier to promise. So the prompt also shows on the screen before joining.
 - Tab audio does not contain your own voice. With no microphone chosen, the prompt says that your voice will be missing.
 - Every prompt is removed before any recording starts. It comes back if the share window is closed.
-- Turning off the banner on other tabs removes `<all_urls>`, which can take the Meet access with it, so the Meet access is asked for again at that moment.
+- After Screeno is installed or reloaded, meetings already open get the prompt too, and one left by the replaced copy is swapped, because its buttons no longer work.
+- Turning off the banner on other tabs removes `<all_urls>`, and the browser then drops Google Meet as well, although it is a required permission (found by a test). It gives it back only through its own question, so the same click asks for Meet alone. If that is declined, the Meet switch shows off.

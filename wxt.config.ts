@@ -72,6 +72,8 @@ export default defineConfig({
       // Only to show the Screeno panel on the page you are on (activeTab, no site access).
       'scripting',
     ],
+    // Only to notice that a Google Meet meeting is open and offer to record it.
+    host_permissions: ['https://meet.google.com/*'],
     // Asked for only when the user turns on the tab-switch banner in Settings. Not granted by default.
     optional_host_permissions: ['<all_urls>'],
     // use_dynamic_url: the framed pages get a per-session address, so a website cannot embed them

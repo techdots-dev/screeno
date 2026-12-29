@@ -1,22 +1,17 @@
-import { test, expect, chromium, type Page } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
+import { test, expect } from './fixtures';
 import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
 
 /**
- * Access to meet.google.com is only granted through the browser's own prompt, so this runs a copy
- * of the build that already has it. The meeting is a stand-in page served at Meet's address, and
- * the browser's share window is answered by a flag.
+ * Runs the build as it is, with no setting touched. The meeting is a stand-in page served at Meet's
+ * address, and the browser's share window is answered by a flag.
  */
 test('Google Meet: offers to record a meeting, stays closed when dismissed, and records', async () => {
   test.setTimeout(60_000);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'screeno-meet-'));
-  const ext = path.join(dir, 'ext');
-  fs.cpSync(path.resolve('.output/chrome-mv3'), ext, { recursive: true });
-  const manifestPath = path.join(ext, 'manifest.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  manifest.host_permissions = ['https://meet.google.com/*'];
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+  const ext = path.resolve('.output/chrome-mv3');
   const context = await chromium.launchPersistentContext(path.join(dir, 'profile'), {
     channel: 'chromium',
     args: [
@@ -40,8 +35,9 @@ test('Google Meet: offers to record a meeting, stays closed when dismissed, and 
     let [sw] = context.serviceWorkers();
     if (!sw) sw = await context.waitForEvent('serviceworker');
     const id = new URL(sw.url()).host;
+    await sw.evaluate(() => chrome.storage.local.set({ welcomed: true }));
     const panel = await context.newPage();
-    await panel.goto(`chrome-extension://${id}/panel.html`);
+    await panel.goto(`chrome-extension://${id}/panel.html?view=settings`);
     const shown = (p: Page) => p.evaluate(() => Boolean(document.getElementById('screeno-meet')));
     // The prompt is a closed shadow root, so its buttons are pressed by position.
     const press = async (p: Page, which: 'record' | 'close') => {
@@ -63,14 +59,9 @@ test('Google Meet: offers to record a meeting, stays closed when dismissed, and 
       return model.width;
     };
 
-    // Off by default.
+    // Opening a meeting is enough. Meet's home page does not count.
     const meet = await context.newPage();
     await meet.goto('https://meet.google.com/abc-defg-hij');
-    await meet.waitForTimeout(800);
-    expect(await shown(meet)).toBe(false);
-
-    // Switched on: a meeting that is already open gets it. Meet's home page does not.
-    await panel.evaluate(() => chrome.storage.local.set({ meetPrompt: true, welcomed: true }));
     await expect.poll(() => shown(meet)).toBe(true);
     await meet.waitForTimeout(400);
     await meet.screenshot({ path: path.resolve('test-results/meet-prompt.png') });
@@ -79,6 +70,13 @@ test('Google Meet: offers to record a meeting, stays closed when dismissed, and 
     expect(await shown(meet)).toBe(false);
     // Joining from there changes the address without loading a page.
     await meet.evaluate(() => history.pushState({}, '', '/abc-defg-hij'));
+    await expect.poll(() => shown(meet)).toBe(true);
+
+    // The switch in Settings removes it and brings it back on a meeting that is already open.
+    const toggle = panel.getByRole('switch', { name: 'Offer to record Google Meet' });
+    await toggle.click();
+    await expect.poll(() => shown(meet)).toBe(false);
+    await toggle.click();
     await expect.poll(() => shown(meet)).toBe(true);
 
     // Closed: not asked again for this meeting, but asked for another one.
@@ -104,4 +102,28 @@ test('Google Meet: offers to record a meeting, stays closed when dismissed, and 
     await context.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('turning off the banner asks for Google Meet again, and shows when that is declined', async ({
+  context,
+  extensionId,
+}) => {
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/panel.html?view=settings`);
+  await panel.evaluate(() => chrome.storage.local.set({ tabBanner: true }));
+  const banner = panel.getByRole('switch', { name: 'Show a banner on other tabs' });
+  const meet = panel.getByRole('switch', { name: 'Offer to record Google Meet' });
+  await expect(banner).toHaveAttribute('aria-checked', 'true');
+  await expect(meet).toHaveAttribute('aria-checked', 'true');
+  // The browser's own question cannot be pressed from a test, so its answer is "no" here.
+  await panel.evaluate(() => {
+    chrome.permissions.request = (async (p: chrome.permissions.Permissions) => {
+      document.title = p.origins!.join();
+      return false;
+    }) as typeof chrome.permissions.request;
+  });
+  await banner.click();
+  await expect(panel).toHaveTitle('https://meet.google.com/*');
+  await expect(banner).toHaveAttribute('aria-checked', 'false');
+  await expect(meet).toHaveAttribute('aria-checked', 'false');
 });
