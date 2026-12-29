@@ -32,4 +32,4 @@ If you turn on **Show a banner on other tabs** in Settings, the browser asks for
 
 ## Google Meet prompt
 
-Screeno has access to one website, meet.google.com. It uses it only to notice, from the page's address, that a meeting is open and to show a small prompt there. It does not read the meeting, its chat or who is in it, and nothing is sent anywhere. Your microphone is used only after you press Record with **My voice** on, and then also while you are muted in Meet. Meetings where you closed the prompt are remembered only until the browser closes. **Settings > Offer to record Google Meet** turns the prompt off.
+Screeno has access to one website, meet.google.com. It uses it only to notice, from the page's address, that a meeting is open and to show a small prompt there. It does not read the meeting, its chat or who is in it, and nothing is sent anywhere. Your microphone is used only once you start a recording with **My voice** on, and then also while you are muted in Meet. Meetings where you closed the prompt are remembered only until the browser closes. **Settings > Offer to record Google Meet** turns the prompt off.

@@ -1,5 +1,6 @@
 import { chromium, type Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -34,19 +35,15 @@ async function press(p: Page, cls: string) {
 
 /**
  * Runs the build as it is, with no setting touched. The meeting is a stand-in page served at Meet's
- * address, and the browser's share window is answered by a flag.
+ * address.
  */
-test('Google Meet: offers to record a meeting, stays closed when dismissed, and records', async () => {
+test('Google Meet: offers to record a meeting, and stays closed when dismissed', async () => {
   test.setTimeout(60_000);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'screeno-meet-'));
   const ext = path.resolve('.output/chrome-mv3');
   const context = await chromium.launchPersistentContext(path.join(dir, 'profile'), {
     channel: 'chromium',
-    args: [
-      `--disable-extensions-except=${ext}`,
-      `--load-extension=${ext}`,
-      '--auto-select-tab-capture-source-by-title=Fake meeting',
-    ],
+    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
   });
   try {
     await context.route('https://meet.google.com/**', (r) =>
@@ -95,18 +92,6 @@ test('Google Meet: offers to record a meeting, stays closed when dismissed, and 
     expect(await shown(meet)).toBe(false);
     await meet.goto('https://meet.google.com/xyz-abcd-efg');
     await expect.poll(() => shown(meet)).toBe(true);
-
-    // Record: the prompt goes away and a real recording runs.
-    await press(meet, 'voice');
-    await press(meet, 'go');
-    const session = () =>
-      panel.evaluate(async () => (await chrome.storage.session.get('session')).session);
-    await expect.poll(session, { timeout: 15_000 }).toMatchObject({ status: 'recording' });
-    expect(await shown(meet)).toBe(false);
-    await meet.waitForTimeout(2000);
-    const opened = context.waitForEvent('page', (p) => p.url().includes('recording.html?id='));
-    await panel.evaluate(() => chrome.runtime.sendMessage({ target: 'background', type: 'stop' }));
-    await expect((await opened).getByText('Saved to Downloads.')).toBeVisible({ timeout: 20_000 });
   } finally {
     await context.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -137,26 +122,38 @@ test('turning off the banner asks for Google Meet again, and shows when that is 
   await expect(meet).toHaveAttribute('aria-checked', 'false');
 });
 
-/** Starts from the prompt with a tab that plays a tone. `strip` leaves the sound out of the share. */
-async function meetingWithSound(strip: boolean, run: (meet: Page, panel: Page) => Promise<void>) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'screeno-meet-'));
+/**
+ * A meeting that plays a tone. A test cannot click the toolbar, so the copy of the build keeps the
+ * click handler where the test can call it, and a flag stands in for the access a real click gives.
+ */
+async function meetingWithSound(
+  o: { mic: boolean; capture: boolean },
+  run: (meet: Page, panel: Page, clickToolbar: () => Promise<void>) => Promise<void>,
+) {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'screeno-meet-')));
   const ext = path.join(dir, 'ext');
   fs.cpSync(path.resolve('.output/chrome-mv3'), ext, { recursive: true });
-  if (strip) {
-    // As when "Also share tab audio" is off in the browser's window.
+  const worker = path.join(ext, 'background.js');
+  fs.writeFileSync(
+    worker,
+    `{ const e = chrome.action.onClicked, add = e.addListener.bind(e);
+       e.addListener = (f) => { globalThis.clickToolbar = f; add(f); }; }
+     ${fs.readFileSync(worker, 'utf8')}`,
+  );
+  // An unpacked extension's id is made from its folder.
+  const id = [...createHash('sha256').update(ext).digest('hex').slice(0, 32)]
+    .map((c) => String.fromCharCode(97 + parseInt(c, 16)))
+    .join('');
+  if (o.mic) {
+    // The microphone was allowed for Screeno earlier, as the browser remembers it.
+    const prefs = path.join(dir, 'profile', 'Default');
+    fs.mkdirSync(prefs, { recursive: true });
+    const exceptions = {
+      media_stream_mic: { [`chrome-extension://${id}/,*`]: { setting: 1 } },
+    };
     fs.writeFileSync(
-      path.join(ext, 'strip.js'),
-      `const real = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
-       navigator.mediaDevices.getDisplayMedia = async (o) => {
-         const s = await real(o);
-         s.getAudioTracks().forEach((t) => { t.stop(); s.removeTrack(t); });
-         return s;
-       };`,
-    );
-    const html = path.join(ext, 'recorder.html');
-    fs.writeFileSync(
-      html,
-      fs.readFileSync(html, 'utf8').replace('<head>', '<head><script src="/strip.js"></script>'),
+      path.join(prefs, 'Preferences'),
+      JSON.stringify({ profile: { content_settings: { exceptions } } }),
     );
   }
   const context = await chromium.launchPersistentContext(path.join(dir, 'profile'), {
@@ -165,9 +162,10 @@ async function meetingWithSound(strip: boolean, run: (meet: Page, panel: Page) =
     args: [
       `--disable-extensions-except=${ext}`,
       `--load-extension=${ext}`,
-      '--auto-select-tab-capture-source-by-title=Fake meeting',
+      ...(o.capture ? [`--allowlisted-extension-id=${id}`] : []),
       '--autoplay-policy=no-user-gesture-required',
       '--use-fake-device-for-media-stream',
+      ...(o.mic ? ['--auto-accept-camera-and-microphone-capture'] : []),
     ],
   });
   try {
@@ -181,15 +179,21 @@ async function meetingWithSound(strip: boolean, run: (meet: Page, panel: Page) =
     );
     let [sw] = context.serviceWorkers();
     if (!sw) sw = await context.waitForEvent('serviceworker');
+    expect(new URL(sw.url()).host).toBe(id);
     await sw.evaluate(() => chrome.storage.local.set({ welcomed: true }));
-    const origin = `chrome-extension://${new URL(sw.url()).host}`;
-    await context.grantPermissions(['microphone']);
     const panel = await context.newPage();
-    await panel.goto(`${origin}/panel.html`);
+    await panel.goto(`chrome-extension://${id}/panel.html`);
     const meet = await context.newPage();
     await meet.goto('https://meet.google.com/abc-defg-hij');
-    await expect.poll(async () => (await part(meet, 'go')) !== null).toBe(true);
-    await run(meet, panel);
+    await expect.poll(async () => (await part(meet, 'pill')) !== null).toBe(true);
+    await run(meet, panel, async () => {
+      await meet.bringToFront();
+      await sw.evaluate(async () => {
+        const [tab] = await chrome.tabs.query({ url: 'https://meet.google.com/*' });
+        const g = globalThis as unknown as { clickToolbar: (t: unknown) => Promise<void> };
+        await g.clickToolbar(tab);
+      });
+    });
   } finally {
     await context.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -199,43 +203,62 @@ const sessionOf = (panel: Page) =>
   panel.evaluate(async () => (await chrome.storage.session.get('session')).session ?? null);
 
 for (const voice of [true, false]) {
-  test(`the sound of the meeting is in the file, my voice ${voice ? 'on' : 'off'}`, async () => {
+  test(`one toolbar click records the meeting with its sound, my voice ${voice ? 'on' : 'off'}`, async () => {
     test.setTimeout(60_000);
-    await meetingWithSound(false, async (meet, panel) => {
+    await meetingWithSound({ mic: true, capture: true }, async (meet, panel, clickToolbar) => {
       expect((await part(meet, 'voice'))!.text).toBe('My voice: on');
       if (!voice) await press(meet, 'voice');
-      await press(meet, 'go');
-      await expect
-        .poll(() => sessionOf(panel), { timeout: 15_000 })
-        .toMatchObject({ status: 'recording', micOn: voice, noSystemAudio: false });
-      await meet.waitForTimeout(2500);
+      await clickToolbar();
+      expect(await sessionOf(panel)).toMatchObject({
+        status: 'recording',
+        mode: 'tab',
+        micOn: voice,
+      });
+      expect(await part(meet, 'pill')).toBeNull();
+      await meet.waitForTimeout(3000);
       const opened = meet
         .context()
         .waitForEvent('page', (p) => p.url().includes('recording.html?id='));
-      await panel.evaluate(() =>
-        chrome.runtime.sendMessage({ target: 'background', type: 'stop' }),
-      );
+      await clickToolbar(); // the same button stops it
       const rec = await opened;
       await expect(rec.getByText('Saved to Downloads.')).toBeVisible({ timeout: 20_000 });
+      // Plays the file and listens, as a person would.
       const peak = await rec.evaluate(async () => {
-        const file = await (await fetch(document.querySelector('video')!.src)).arrayBuffer();
-        const audio = await new OfflineAudioContext(1, 48000, 48000).decodeAudioData(file);
-        return audio.getChannelData(0).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+        const video = document.createElement('video');
+        video.src = document.querySelector('video')!.src;
+        const ctx = new AudioContext();
+        const ear = ctx.createAnalyser();
+        ctx.createMediaElementSource(video).connect(ear);
+        await video.play();
+        const data = new Float32Array(ear.fftSize);
+        let max = 0;
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 50));
+          ear.getFloatTimeDomainData(data);
+          for (const v of data) max = Math.max(max, Math.abs(v));
+        }
+        return max;
       });
       expect(peak).toBeGreaterThan(0.02);
     });
   });
 }
 
-test('a meeting shared without its sound does not start, and the prompt says why', async () => {
+test('when the meeting cannot start, the prompt says why', async () => {
   test.setTimeout(60_000);
-  await meetingWithSound(true, async (meet, panel) => {
-    await press(meet, 'go');
-    await expect
-      .poll(async () => (await part(meet, 'sub'))?.text, { timeout: 15_000 })
-      .toContain('no sound was shared');
-    expect(await sessionOf(panel)).toBeNull();
+  await meetingWithSound({ mic: false, capture: false }, async (meet, panel, clickToolbar) => {
+    const says = async () => (await part(meet, 'sub'))?.text;
+    // My voice is on, but the microphone was never allowed: Screeno asks first.
+    const asked = meet.context().waitForEvent('page', (p) => p.url().includes('permissions.html'));
+    await clickToolbar();
+    await (await asked).close();
+    await expect.poll(says).toContain('Allow the microphone');
     await meet.waitForTimeout(400);
-    await meet.screenshot({ path: path.resolve('test-results/meet-no-sound.png') });
+    await meet.screenshot({ path: path.resolve('test-results/meet-problem.png') });
+    // Without the access a real click gives, the browser refuses.
+    await press(meet, 'voice');
+    await clickToolbar();
+    await expect.poll(says).toContain('cannot be captured');
+    expect(await sessionOf(panel)).toBeNull();
   });
 });

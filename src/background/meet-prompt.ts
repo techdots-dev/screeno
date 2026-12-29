@@ -1,10 +1,11 @@
 /**
- * A prompt on Google Meet: "Record this meeting?". On by default, with a switch in Settings.
+ * A prompt on Google Meet: "Click the Screeno button to record this meeting". On by default, with a
+ * switch in Settings.
  *
- * The browser lets an extension capture a tab directly only after its toolbar button was used
- * there, so the Record button opens the browser's share window, with tabs listed first.
+ * It has no Record button: the browser lets an extension capture a tab directly only after its
+ * toolbar button or shortcut was used there. A button in the page could only open the browser's
+ * share window. So while the prompt is up, the toolbar button starts the recording at once.
  */
-import type { StartResult } from '@/lib/messages';
 import { isMeetingUrl, MEET_SITE } from '@/lib/meet';
 import { getLocal, getSession } from '@/lib/storage';
 import { PILL_CSS } from './pill-style';
@@ -21,16 +22,27 @@ async function allowed(): Promise<boolean> {
   return chrome.permissions.contains(MEET_SITE).catch(() => false);
 }
 
-/** Shows or removes the prompt on one tab. The address is only readable on allowed sites. */
-export async function updateMeetPrompt(tabId: number, url: string | undefined) {
-  if (!url?.startsWith('https://meet.google.com/') || !(await allowed())) return;
-  const show =
+/** Is this tab a meeting that Screeno offers to record? */
+async function offered(url: string | undefined): Promise<boolean> {
+  return (
     isMeetingUrl(url) &&
+    (await allowed()) &&
     !(await getSession()) &&
-    !(await dismissed()).includes(new URL(url).pathname);
-  if (!show) return dropFrom(tabId);
+    !(await dismissed()).includes(new URL(url!).pathname)
+  );
+}
+
+/** Shows or removes the prompt on one tab. The address is only readable on allowed sites. */
+export async function updateMeetPrompt(tabId: number, url: string | undefined, problem = '') {
+  if (!url?.startsWith('https://meet.google.com/')) return;
+  if (!(await offered(url))) return dropFrom(tabId);
+  const keys = (await chrome.commands.getAll()).find((c) => c.name === 'toggle-recording');
   await chrome.scripting
-    .executeScript({ target: { tabId }, func: addPrompt, args: [PILL_CSS] })
+    .executeScript({
+      target: { tabId },
+      func: addPrompt,
+      args: [PILL_CSS, await getLocal('meetVoice'), keys?.shortcut ?? '', problem],
+    })
     .catch(() => {});
 }
 
@@ -74,7 +86,13 @@ export async function dismissMeetPrompt(url: string | undefined) {
   if (!list.includes(path)) await chrome.storage.session.set({ [DISMISSED]: [...list, path] });
 }
 
-export async function recordMeeting(voice: boolean): Promise<StartResult> {
+/**
+ * The toolbar button or the shortcut was used. On a meeting with the prompt, recording starts at
+ * once, with the sound of the tab. Returns false when this is not such a tab.
+ */
+export async function startMeeting(tab: chrome.tabs.Tab | undefined): Promise<boolean> {
+  if (tab?.id === undefined || !isMeetingUrl(tab.url) || !(await offered(tab.url))) return false;
+  const voice = await getLocal('meetVoice');
   if (voice && !(await micAllowed())) {
     // The small window asks, and picks a microphone once allowed.
     await chrome.windows.create({
@@ -84,18 +102,24 @@ export async function recordMeeting(voice: boolean): Promise<StartResult> {
       height: 360,
       focused: true,
     });
-    return {
-      ok: false,
-      error: 'Allow the microphone in the small window, then press Record again.',
-      errorKind: 'mic-permission',
-    };
+    await updateMeetPrompt(
+      tab.id,
+      tab.url,
+      'Allow the microphone in the small window, then click the Screeno button again. Or turn My voice off.',
+    );
+    return true;
   }
-  return startRecording({
-    mode: 'screen',
-    preferTab: true,
+  // Off the page, and long enough for it to repaint, so the prompt is not in the video.
+  await dropFrom(tab.id);
+  await new Promise((r) => setTimeout(r, 250));
+  const res = await startRecording({
+    mode: 'tab',
+    tabId: tab.id,
     micDeviceId: voice ? (await getLocal('micDeviceId')) || 'default' : '',
     cameraDeviceId: '',
   });
+  if (!res.ok) await updateMeetPrompt(tab.id, tab.url, res.error ?? 'Recording could not start.');
+  return true;
 }
 
 async function micAllowed(): Promise<boolean> {
@@ -109,12 +133,14 @@ function dropPrompt() {
 }
 
 /** Runs inside the page. Must be self-contained. */
-function addPrompt(css: string) {
+function addPrompt(css: string, voiceOn: boolean, shortcut: string, problem: string) {
   const id = 'screeno-meet';
-  if (document.getElementById(id)) return;
+  const existing = document.getElementById(id);
+  if (existing && !problem) return;
+  existing?.remove();
   const host = document.createElement('div');
   host.id = id;
-  // At the top: Meet keeps its own buttons at the bottom.
+  // At the top: Meet keeps its own buttons at the bottom, and the toolbar is just above.
   host.style.cssText =
     'all:initial;position:fixed;left:0;right:0;top:16px;display:flex;justify-content:center;' +
     'z-index:2147483647;pointer-events:none';
@@ -128,49 +154,36 @@ function addPrompt(css: string) {
     <circle cx="12" cy="12" r="4" fill="#dc2626"/>
   </svg>
   <div class="txt">
-    <span><b>Record this meeting</b> with Screeno?</span>
+    <span><b>Click the Screeno button</b> in the toolbar to record this meeting</span>
     <span class="sub"></span>
   </div>
-  <button class="voice" type="button" aria-pressed="true"></button>
-  <button class="go" type="button">Record</button>
+  <button class="voice" type="button"></button>
   <button class="x" type="button" aria-label="Not for this meeting">&#x2715;</button>
 </div>`;
   const sub = root.querySelector('.sub')!;
   const voiceButton = root.querySelector('.voice')!;
-  let voice = true;
-  const describe = () => {
+  let voice = voiceOn;
+  const describe = (text: string) => {
     voiceButton.textContent = voice ? 'My voice: on' : 'My voice: off';
     voiceButton.setAttribute('aria-pressed', String(voice));
-    sub.className = 'sub';
-    sub.textContent = voice
-      ? 'Choose this tab next and keep its audio on. You are recorded even when muted in Meet.'
-      : 'Choose this tab next and keep its audio on. Your own voice is not recorded.';
+    sub.className = text ? 'sub problem' : 'sub';
+    const start = shortcut ? `Or press ${shortcut}. ` : '';
+    sub.textContent =
+      text ||
+      start +
+        (voice
+          ? 'Muting yourself in Meet does not mute the recording.'
+          : 'Your own voice is not recorded.');
   };
-  describe();
+  describe(problem);
   voiceButton.addEventListener('click', () => {
     voice = !voice;
-    describe();
+    void chrome.storage.local.set({ meetVoice: voice });
+    describe('');
   });
   root.querySelector('.x')?.addEventListener('click', () => {
     host.remove();
     void chrome.runtime.sendMessage({ target: 'background', type: 'meet-dismiss' });
-  });
-  root.querySelector('.go')?.addEventListener('click', async () => {
-    // Gone before the capture starts. Back if the share window is closed or the start fails.
-    host.remove();
-    const res = (await chrome.runtime
-      .sendMessage({ target: 'background', type: 'meet-record', voice })
-      .catch(() => ({ ok: false, error: 'Could not reach Screeno. Reload this page.' }))) as {
-      ok: boolean;
-      cancelled?: boolean;
-      error?: string;
-    };
-    if (res.ok || document.getElementById(id)) return;
-    if (!res.cancelled) {
-      sub.className = 'sub problem';
-      sub.textContent = res.error ?? 'Recording could not start.';
-    }
-    document.documentElement.appendChild(host);
   });
   document.documentElement.appendChild(host);
 }

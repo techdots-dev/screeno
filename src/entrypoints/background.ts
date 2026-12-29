@@ -6,8 +6,8 @@ import { openPanel } from '@/background/panel';
 import {
   dismissMeetPrompt,
   onMeetSetting,
-  recordMeeting,
   refreshMeetPrompts,
+  startMeeting,
   updateMeetPrompt,
 } from '@/background/meet-prompt';
 import { setCameraBubble } from '@/background/camera-bubble';
@@ -49,7 +49,6 @@ export default defineBackground({
       stop: () => stopRecording(),
       'switch-tab': (m) => switchRecordingTab(m.tabId),
       'switch-picker': (m) => switchRecordingByPicker(m.tabId),
-      'meet-record': (m) => recordMeeting(m.voice),
       'meet-dismiss': async (_m, sender) => {
         await dismissMeetPrompt(sender.tab?.url);
         return { ok: true };
@@ -108,7 +107,7 @@ export default defineBackground({
         s.tabId !== tab.id;
       if (elsewhere) await openPanel(tab);
       else if (s && s.status !== 'starting') await stopRecording();
-      else if (!s) await openPanel(tab);
+      else if (!s && !(await startMeeting(tab))) await openPanel(tab);
     });
     // A cue on tabs other than the recorded one, so there is a way to move the recording there.
     chrome.tabs.onActivated.addListener((a) => void updateTabCue(a.tabId));
