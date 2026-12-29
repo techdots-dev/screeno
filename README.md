@@ -121,8 +121,10 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
   | 4K      | 3840x2160 | 32 Mbps       | 14.5 GB        |
 
 - **Google Meet:** Screeno shows a small "Record this meeting?" prompt when you open a
-  meeting. **Record** opens the browser's share window: pick the Meet tab and keep its tab audio on, or the others will
-  not be heard. Your own voice is included only if you have chosen a microphone in Screeno. The cross hides the prompt
+  meeting. **Record** opens the browser's share window: pick the Meet tab and keep "Also share tab audio" on. If no sound
+  is shared, Screeno does not start and tells you, so you never end up with a silent meeting. **My voice** in the prompt
+  adds your microphone (the one chosen in Screeno, or your default one). It records you even while you are muted in
+  Meet, so switch it off if you do not want that. The cross hides the prompt
   for that meeting. **Settings > Offer to record Google Meet** turns it off for good.
   Tell the others before you record them: Google Meet does not know that Screeno is recording.
 - **Settings > Appearance:** System, Light or Dark.
@@ -261,6 +263,8 @@ are checked by hand with the list below.
 
 - [ ] Open a real meeting, with no setting changed: the prompt shows at the top and does not cover Meet's buttons.
 - [ ] Press Record and pick the Meet tab with tab audio on: the prompt is not in the video, and both the others and your microphone are heard.
+- [ ] Press Record and switch tab audio off in the share window: nothing is recorded and the prompt says why.
+- [ ] With no microphone allowed yet, press Record: a small window asks. Allow it, press Record again: your voice is in the video.
 - [ ] Close the share window without choosing: the prompt comes back. Press the cross: it stays away for that meeting.
 - [ ] Reload Screeno with a meeting open: the prompt shows there and its buttons work.
 - [ ] Turn it off in Settings: the prompt goes away and does not come back.

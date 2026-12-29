@@ -52,6 +52,8 @@ export async function openDisplay(preferTab = false): Promise<MediaStream> {
       ...(preferTab ? { displaySurface: 'browser' } : {}),
     },
     audio: true,
+    // A whole screen has no sound on a Mac, so it is not offered when a tab is expected.
+    ...(preferTab ? { monitorTypeSurfaces: 'exclude' } : {}),
   });
 }
 

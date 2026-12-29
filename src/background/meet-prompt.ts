@@ -29,9 +29,8 @@ export async function updateMeetPrompt(tabId: number, url: string | undefined) {
     !(await getSession()) &&
     !(await dismissed()).includes(new URL(url).pathname);
   if (!show) return dropFrom(tabId);
-  const hasMic = Boolean(await getLocal('micDeviceId'));
   await chrome.scripting
-    .executeScript({ target: { tabId }, func: addPrompt, args: [PILL_CSS, hasMic] })
+    .executeScript({ target: { tabId }, func: addPrompt, args: [PILL_CSS] })
     .catch(() => {});
 }
 
@@ -75,13 +74,34 @@ export async function dismissMeetPrompt(url: string | undefined) {
   if (!list.includes(path)) await chrome.storage.session.set({ [DISMISSED]: [...list, path] });
 }
 
-export const recordMeeting = async (): Promise<StartResult> =>
-  startRecording({
+export async function recordMeeting(voice: boolean): Promise<StartResult> {
+  if (voice && !(await micAllowed())) {
+    // The small window asks, and picks a microphone once allowed.
+    await chrome.windows.create({
+      url: chrome.runtime.getURL('permissions.html'),
+      type: 'popup',
+      width: 440,
+      height: 360,
+      focused: true,
+    });
+    return {
+      ok: false,
+      error: 'Allow the microphone in the small window, then press Record again.',
+      errorKind: 'mic-permission',
+    };
+  }
+  return startRecording({
     mode: 'screen',
     preferTab: true,
-    micDeviceId: await getLocal('micDeviceId'),
+    micDeviceId: voice ? (await getLocal('micDeviceId')) || 'default' : '',
     cameraDeviceId: '',
   });
+}
+
+async function micAllowed(): Promise<boolean> {
+  const p = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+  return p.state === 'granted';
+}
 
 /** Runs inside the page. Must be self-contained. */
 function dropPrompt() {
@@ -89,7 +109,7 @@ function dropPrompt() {
 }
 
 /** Runs inside the page. Must be self-contained. */
-function addPrompt(css: string, hasMic: boolean) {
+function addPrompt(css: string) {
   const id = 'screeno-meet';
   if (document.getElementById(id)) return;
   const host = document.createElement('div');
@@ -111,13 +131,26 @@ function addPrompt(css: string, hasMic: boolean) {
     <span><b>Record this meeting</b> with Screeno?</span>
     <span class="sub"></span>
   </div>
+  <button class="voice" type="button" aria-pressed="true"></button>
   <button class="go" type="button">Record</button>
   <button class="x" type="button" aria-label="Not for this meeting">&#x2715;</button>
 </div>`;
   const sub = root.querySelector('.sub')!;
-  sub.textContent = hasMic
-    ? 'Choose this tab in the next window and keep its tab audio on.'
-    : 'Your own voice will not be recorded. To add it, click the Screeno button and choose a microphone.';
+  const voiceButton = root.querySelector('.voice')!;
+  let voice = true;
+  const describe = () => {
+    voiceButton.textContent = voice ? 'My voice: on' : 'My voice: off';
+    voiceButton.setAttribute('aria-pressed', String(voice));
+    sub.className = 'sub';
+    sub.textContent = voice
+      ? 'Choose this tab next and keep its audio on. You are recorded even when muted in Meet.'
+      : 'Choose this tab next and keep its audio on. Your own voice is not recorded.';
+  };
+  describe();
+  voiceButton.addEventListener('click', () => {
+    voice = !voice;
+    describe();
+  });
   root.querySelector('.x')?.addEventListener('click', () => {
     host.remove();
     void chrome.runtime.sendMessage({ target: 'background', type: 'meet-dismiss' });
@@ -126,14 +159,17 @@ function addPrompt(css: string, hasMic: boolean) {
     // Gone before the capture starts. Back if the share window is closed or the start fails.
     host.remove();
     const res = (await chrome.runtime
-      .sendMessage({ target: 'background', type: 'meet-record' })
+      .sendMessage({ target: 'background', type: 'meet-record', voice })
       .catch(() => ({ ok: false, error: 'Could not reach Screeno. Reload this page.' }))) as {
       ok: boolean;
       cancelled?: boolean;
       error?: string;
     };
     if (res.ok || document.getElementById(id)) return;
-    if (!res.cancelled) sub.textContent = res.error ?? 'Recording could not start.';
+    if (!res.cancelled) {
+      sub.className = 'sub problem';
+      sub.textContent = res.error ?? 'Recording could not start.';
+    }
     document.documentElement.appendChild(host);
   });
   document.documentElement.appendChild(host);

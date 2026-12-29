@@ -56,6 +56,16 @@ listenRecorder({
       const d = describeCaptureError(err.name, m.mode === 'camera' ? 'camera' : m.mode);
       return { ok: false, error: `${d.error} (${err.name}: ${err.message})`, errorKind: d.kind };
     }
+    // A meeting without the others' voices is useless, and it would only be noticed afterwards.
+    if (m.preferTab && capture.getAudioTracks().length === 0) {
+      capture.getTracks().forEach((t) => t.stop());
+      return {
+        ok: false,
+        error:
+          'Not recording: no sound was shared. Press Record again, choose the Meet tab and switch on “Also share tab audio”.',
+        errorKind: 'other',
+      };
+    }
     // A microphone that cannot be opened does not stop the recording. It starts without it.
     let mic: MediaStream | null = null;
     let micFailed: string | undefined;
