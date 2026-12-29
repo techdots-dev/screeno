@@ -80,3 +80,8 @@ The circle is placed in a miniature of the frame in the panel (Record view and t
 - Every prompt is removed before any recording starts. It comes back, with the reason, if the start fails.
 - After Screeno is installed or reloaded, meetings already open get the prompt too, and one left by the replaced copy is swapped, because its buttons no longer work.
 - Turning off the banner on other tabs removes `<all_urls>`, and the browser then drops Google Meet as well, although it is a required permission (found by a test). It gives it back only through its own question, so the same click asks for Meet alone. If that is declined, the Meet switch shows off.
+- The microphone question comes from an invisible Screeno frame on the Meet page (`ask-mic.html`), so the browser shows its own question there and recording starts after the answer. A small Screeno window was tried first: in Brave a permission can last only as long as the page that asked, so it was gone when the window closed, and the next click asked again. The frame stays until the recorder has the microphone, for the same reason.
+
+## Still pages
+
+- A page that does not move gives one frame. If it arrived before `MediaRecorder` had started, the recorder waited for the next one and wrote an empty file, without the sound too (found by CI on Linux). `fitVideoTrack` now sends the last picture again after half a second without a new one.

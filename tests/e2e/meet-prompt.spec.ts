@@ -127,7 +127,7 @@ test('turning off the banner asks for Google Meet again, and shows when that is 
  * click handler where the test can call it, and a flag stands in for the access a real click gives.
  */
 async function meetingWithSound(
-  o: { mic: boolean; capture: boolean; noSound?: boolean },
+  o: { mic: boolean | 'ask'; capture: boolean; noSound?: boolean },
   run: (meet: Page, panel: Page, clickToolbar: () => Promise<void>) => Promise<void>,
 ) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'screeno-meet-')));
@@ -161,7 +161,7 @@ async function meetingWithSound(
   const id = [...createHash('sha256').update(ext).digest('hex').slice(0, 32)]
     .map((c) => String.fromCharCode(97 + parseInt(c, 16)))
     .join('');
-  if (o.mic) {
+  if (o.mic === true) {
     // The microphone was allowed for Screeno earlier, as the browser remembers it.
     const prefs = path.join(dir, 'profile', 'Default');
     fs.mkdirSync(prefs, { recursive: true });
@@ -297,15 +297,19 @@ test('a meeting shared without its sound does not start, and the prompt says why
   });
 });
 
-test('the microphone is asked for before the first meeting', async () => {
-  test.setTimeout(60_000);
-  await meetingWithSound({ mic: false, capture: false }, async (meet, panel, clickToolbar) => {
-    const asked = meet.context().waitForEvent('page', (p) => p.url().includes('permissions.html'));
-    await clickToolbar();
-    await (await asked).close();
-    await expect
-      .poll(async () => (await part(meet, 'sub'))?.text)
-      .toContain('Allow the microphone');
-    expect(await sessionOf(panel)).toBeNull();
+for (const answer of ['allow', 'block'] as const) {
+  test(`first meeting: the browser asks for the microphone on the page, answer ${answer}`, async () => {
+    test.setTimeout(60_000);
+    const mic = answer === 'allow' ? 'ask' : false;
+    await meetingWithSound({ mic, capture: true }, async (meet, panel, clickToolbar) => {
+      const pages = meet.context().pages().length;
+      await clickToolbar();
+      // Recording starts by itself after the answer, also without the microphone.
+      await expect
+        .poll(() => sessionOf(panel), { timeout: 15_000 })
+        .toMatchObject({ status: 'recording', mode: 'tab', micOn: answer === 'allow' });
+      expect(meet.context().pages()).toHaveLength(pages); // no window of our own
+      await expect(meet.locator('#screeno-ask-mic')).toHaveCount(0);
+    });
   });
-});
+}

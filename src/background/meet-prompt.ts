@@ -90,22 +90,22 @@ export async function dismissMeetPrompt(url: string | undefined) {
  * prompt, recording starts, with the sound of the tab and your voice. Returns false when this is
  * not such a tab.
  */
-export async function startMeeting(tab: chrome.tabs.Tab | undefined): Promise<boolean> {
+export async function startMeeting(
+  tab: chrome.tabs.Tab | undefined,
+  micAnswered = false,
+): Promise<boolean> {
   if (tab?.id === undefined || !isMeetingUrl(tab.url) || !(await offered(tab.url))) return false;
-  if (!(await micAllowed())) {
-    // The small window asks, and picks a microphone once allowed.
-    await chrome.windows.create({
-      url: chrome.runtime.getURL('permissions.html'),
-      type: 'popup',
-      width: 440,
-      height: 360,
-      focused: true,
+  await dropFrom(tab.id);
+  if (!micAnswered && !(await micAllowed())) {
+    // The browser asks on the page. The answer comes back as a message, and then this runs again.
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: addMicQuestion,
+      args: [chrome.runtime.getURL('ask-mic.html')],
     });
-    await updateMeetPrompt(tab.id, tab.url, 'Allow the microphone, then start again.');
     return true;
   }
-  // Off the page, and long enough for it to repaint, so the prompt is not in the video.
-  await dropFrom(tab.id);
+  // Long enough for the page to repaint, so the prompt is not in the video.
   await new Promise((r) => setTimeout(r, 250));
   const devices = {
     micDeviceId: (await getLocal('micDeviceId')) || 'default',
@@ -115,6 +115,10 @@ export async function startMeeting(tab: chrome.tabs.Tab | undefined): Promise<bo
   if (res.errorKind === 'cannot-capture') {
     res = await startRecording({ mode: 'screen', preferTab: true, ...devices });
   }
+  // The recorder has the microphone now, so the question can go.
+  await chrome.scripting
+    .executeScript({ target: { tabId: tab.id }, func: dropMicQuestion })
+    .catch(() => {});
   if (!res.ok) {
     const problem = res.cancelled ? '' : (res.error ?? 'Recording could not start.');
     await updateMeetPrompt(tab.id, tab.url, problem);
@@ -125,6 +129,24 @@ export async function startMeeting(tab: chrome.tabs.Tab | undefined): Promise<bo
 async function micAllowed(): Promise<boolean> {
   const p = await navigator.permissions.query({ name: 'microphone' as PermissionName });
   return p.state === 'granted';
+}
+
+/** Runs inside the page. Must be self-contained. */
+function addMicQuestion(src: string) {
+  const id = 'screeno-ask-mic';
+  document.getElementById(id)?.remove();
+  const f = document.createElement('iframe');
+  f.id = id;
+  f.src = src;
+  f.allow = 'microphone *';
+  f.title = 'Screeno';
+  f.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;border:0;opacity:0';
+  document.documentElement.appendChild(f);
+}
+
+/** Runs inside the page. Must be self-contained. */
+function dropMicQuestion() {
+  document.getElementById('screeno-ask-mic')?.remove();
 }
 
 /** Runs inside the page. Must be self-contained. */

@@ -29,6 +29,8 @@ export interface BackgroundApi {
   };
   /** From the prompt on Google Meet: start recording it. */
   'meet-record': { req: Record<string, never>; res: { ok: boolean } };
+  /** From the microphone question on Google Meet: it was answered, so start now. */
+  'meet-mic-answered': { req: Record<string, never>; res: { ok: boolean } };
   /** From the prompt on Google Meet: do not ask again for this meeting. */
   'meet-dismiss': { req: Record<string, never>; res: { ok: boolean } };
   pause: { req: Record<string, never>; res: { ok: boolean } };

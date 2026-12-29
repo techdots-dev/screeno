@@ -50,6 +50,7 @@ export default defineBackground({
       'switch-tab': (m) => switchRecordingTab(m.tabId),
       'switch-picker': (m) => switchRecordingByPicker(m.tabId),
       'meet-record': async (_m, sender) => ({ ok: await startMeeting(sender.tab) }),
+      'meet-mic-answered': async (_m, sender) => ({ ok: await startMeeting(sender.tab, true) }),
       'meet-dismiss': async (_m, sender) => {
         await dismissMeetPrompt(sender.tab?.url);
         return { ok: true };

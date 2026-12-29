@@ -265,7 +265,7 @@ are checked by hand with the list below.
 - [ ] Click the Screeno button: recording starts at once with no other window. The prompt is not in the video, and both the others and you are heard. You still hear the others while recording.
 - [ ] The same with `Alt+Shift+R`, and with **Start recording** on a tab where the Screeno button was used before.
 - [ ] **Start recording** on a fresh tab: the share window opens. With tab audio on, everyone is heard. With it off, nothing is recorded and the prompt says why.
-- [ ] With no microphone allowed yet: a small window asks. Allow it, click the Screeno button again: your voice is in the video.
+- [ ] With no microphone allowed yet: the browser asks on the Meet page, with no extra window. Allow: recording starts by itself and your voice is in the video. Block: it records without your voice.
 - [ ] Press the cross: the prompt stays away for that meeting, and the Screeno button opens the panel.
 - [ ] Reload Screeno with a meeting open: the prompt shows there and works.
 - [ ] Turn it off in Settings: the prompt goes away and does not come back.
