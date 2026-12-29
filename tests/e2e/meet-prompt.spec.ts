@@ -128,7 +128,12 @@ test('turning off the banner asks for Google Meet again, and shows when that is 
  */
 async function meetingWithSound(
   o: { mic: boolean | 'ask'; capture: boolean },
-  run: (meet: Page, panel: Page, clickToolbar: () => Promise<void>) => Promise<void>,
+  run: (
+    meet: Page,
+    panel: Page,
+    clickToolbar: () => Promise<void>,
+    icons: () => Promise<string[]>,
+  ) => Promise<void>,
 ) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'screeno-meet-')));
   const ext = path.join(dir, 'ext');
@@ -138,6 +143,12 @@ async function meetingWithSound(
     worker,
     `{ const e = chrome.action.onClicked, add = e.addListener.bind(e);
        e.addListener = (f) => { globalThis.clickToolbar = f; add(f); }; }
+     { const set = chrome.action.setIcon.bind(chrome.action);
+       globalThis.icons = [];
+       chrome.action.setIcon = (d) => {
+         if (!d.tabId) globalThis.icons.push(d.path[16].slice(5, -7));
+         return set(d);
+       }; }
      ${fs.readFileSync(worker, 'utf8')}`,
   );
   // An unpacked extension's id is made from its folder.
@@ -186,14 +197,19 @@ async function meetingWithSound(
     const meet = await context.newPage();
     await meet.goto('https://meet.google.com/abc-defg-hij');
     await expect.poll(async () => (await part(meet, 'pill')) !== null).toBe(true);
-    await run(meet, panel, async () => {
-      await meet.bringToFront();
-      await sw.evaluate(async () => {
-        const [tab] = await chrome.tabs.query({ url: 'https://meet.google.com/*' });
-        const g = globalThis as unknown as { clickToolbar: (t: unknown) => Promise<void> };
-        await g.clickToolbar(tab);
-      });
-    });
+    await run(
+      meet,
+      panel,
+      async () => {
+        await meet.bringToFront();
+        await sw.evaluate(async () => {
+          const [tab] = await chrome.tabs.query({ url: 'https://meet.google.com/*' });
+          const g = globalThis as unknown as { clickToolbar: (t: unknown) => Promise<void> };
+          await g.clickToolbar(tab);
+        });
+      },
+      () => sw.evaluate(() => (globalThis as unknown as { icons: string[] }).icons),
+    );
   } finally {
     await context.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -289,6 +305,30 @@ test('"No microphone" chosen in Screeno is respected, and said', async () => {
   });
 });
 
+test('the toolbar icon blinks while recording, is steady when paused, and rests after', async () => {
+  test.setTimeout(60_000);
+  await meetingWithSound({ mic: true, capture: true }, async (meet, panel, clickToolbar, icons) => {
+    const send = (type: string) =>
+      panel.evaluate((t) => chrome.runtime.sendMessage({ target: 'background', type: t }), type);
+    await clickToolbar();
+    await meet.waitForTimeout(3500);
+    const during = await icons();
+    expect(during.filter((i) => i === 'rec-dim').length).toBeGreaterThanOrEqual(2);
+    expect(during.join()).not.toContain('rec-dim,rec-dim');
+    await send('pause');
+    const paused = (await icons()).length;
+    await meet.waitForTimeout(1500);
+    expect((await icons()).slice(paused - 1)).not.toContain('rec-dim');
+    expect((await icons()).at(-1)).toBe('rec');
+    await send('resume');
+    await meet.waitForTimeout(1500);
+    await clickToolbar();
+    await expect.poll(() => sessionOf(panel)).toBeNull();
+    await meet.waitForTimeout(1500);
+    expect((await icons()).at(-1)).toBe('idle');
+  });
+});
+
 for (const to of ['/landing', 'another site'] as const) {
   test(`leaving the meeting stops and saves the recording (${to})`, async () => {
     test.setTimeout(60_000);
@@ -327,11 +367,15 @@ for (const answer of ['allow', 'block'] as const) {
         .pages()
         .map((p) => p.url());
       expect(urls.join()).not.toContain('permissions.html'); // no window of our own
-      // The bubble under the toolbar button says how to stop, and that a voice is missing.
-      const note = await bubble(panel);
-      expect(note).toContain('Click the Screeno button to stop.');
-      if (answer === 'allow') expect(note).not.toContain('Your voice is not recorded');
-      else expect(note).toContain('the browser blocked the microphone');
+      // A bubble under the toolbar button only when a voice is missing.
+      if (answer === 'block') {
+        expect(await bubble(panel)).toContain('the browser blocked the microphone');
+      } else {
+        await meet.waitForTimeout(1000);
+        const popups = () =>
+          chrome.runtime.getContexts({ contextTypes: ['POPUP' as never] }).then((c) => c.length);
+        expect(await panel.evaluate(popups)).toBe(0);
+      }
       await expect(meet.locator('#screeno-ask-mic')).toHaveCount(0);
     });
   });

@@ -1,4 +1,5 @@
-// Generates toolbar icons: a ring with a centre dot. Idle is neutral, rec is red.
+// Generates toolbar icons: a ring with a centre dot. Idle is neutral, rec is red,
+// rec-dim is the faded half of its blink.
 // Switch is the same ring with an arrow instead of the dot: "record this tab instead".
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -21,7 +22,7 @@ function chunk(type, data) {
   crc.writeUInt32BE(crc32(td));
   return Buffer.concat([len, td, crc]);
 }
-function png(size, [r, g, b], inner = 'dot') {
+function png(size, [r, g, b], inner = 'dot', alpha = 1) {
   const S = 4; // supersample
   const raw = Buffer.alloc((size * 4 + 1) * size);
   const c = size / 2;
@@ -45,7 +46,7 @@ function png(size, [r, g, b], inner = 'dot') {
       raw[o] = r;
       raw[o + 1] = g;
       raw[o + 2] = b;
-      raw[o + 3] = Math.round((cov / (S * S)) * 255);
+      raw[o + 3] = Math.round((cov / (S * S)) * 255 * alpha);
     }
   }
   const ihdr = Buffer.alloc(13);
@@ -64,5 +65,6 @@ mkdirSync('public/icon', { recursive: true });
 for (const s of [16, 32, 48, 128]) {
   writeFileSync(`public/icon/idle-${s}.png`, png(s, [82, 82, 91]));
   writeFileSync(`public/icon/rec-${s}.png`, png(s, [220, 38, 38]));
+  writeFileSync(`public/icon/rec-dim-${s}.png`, png(s, [220, 38, 38], 'dot', 0.3));
   writeFileSync(`public/icon/switch-${s}.png`, png(s, [220, 38, 38], 'arrow'));
 }

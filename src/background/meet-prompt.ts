@@ -1,5 +1,5 @@
 /**
- * A prompt on Google Meet: "Do you want to record this meeting?", pointing at the Screeno button in
+ * A prompt on Google Meet: "Do you want to record this meeting?", naming the Screeno button in
  * the toolbar. On by default, with a switch in Settings.
  *
  * It has no button of its own to start: the browser lets an extension capture a tab directly only
@@ -130,21 +130,20 @@ async function chosenMic(): Promise<string> {
 }
 
 /**
- * A small bubble under the toolbar button: how to stop, and whether your voice is missing. If the
- * browser does not open it, a missing voice is said on the page, although that is in the video.
+ * A small bubble under the toolbar button, only when your voice is missing. If the browser does not
+ * open it, it is said on the page, although that is in the video.
  */
 export async function showMeetNote(tabId: number) {
+  const text = missingVoice(await getSession());
+  if (!text) return;
   try {
     await chrome.action.setPopup({ tabId, popup: 'meet-note.html' });
     const { windowId } = await chrome.tabs.get(tabId);
     await chrome.action.openPopup({ windowId });
   } catch {
-    const text = missingVoice(await getSession());
-    if (text) {
-      await chrome.scripting
-        .executeScript({ target: { tabId }, func: addPrompt, args: [PILL_CSS, '', text, 8] })
-        .catch(() => {});
-    }
+    await chrome.scripting
+      .executeScript({ target: { tabId }, func: addPrompt, args: [PILL_CSS, '', text, 8] })
+      .catch(() => {});
   } finally {
     // For this once: the next click on the button must stop the recording.
     await chrome.action.setPopup({ tabId, popup: '' }).catch(() => {});
@@ -206,9 +205,6 @@ function addPrompt(css: string, how: string, problem: string, seconds: number) {
   // Static text only: nothing from the page goes into this markup.
   root.innerHTML = `
 <style>${css}
-  .up{flex:none;width:22px;height:22px;animation:up 1.2s ease-in-out infinite}
-  @keyframes up{50%{transform:translateY(-4px)}}
-  @media (prefers-reduced-motion:reduce){.up{animation:none}}
 </style>
 <div class="pill" role="status" aria-live="polite">
   <svg class="ring" viewBox="0 0 24 24" aria-hidden="true">
@@ -219,10 +215,6 @@ function addPrompt(css: string, how: string, problem: string, seconds: number) {
     <b>Do you want to record this meeting?</b>
     <span class="sub"></span>
   </div>
-  <svg class="up" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2.4"
-    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M12 20V4M5 11l7-7 7 7"/>
-  </svg>
   <button class="x" type="button" aria-label="Not for this meeting">&#x2715;</button>
 </div>`;
   const sub = root.querySelector('.sub')!;
@@ -230,8 +222,8 @@ function addPrompt(css: string, how: string, problem: string, seconds: number) {
   if (problem) sub.className = 'sub problem';
   if (seconds) {
     // A note during a recording, not a question.
-    root.querySelector('b')!.textContent = 'Recording this meeting';
-    root.querySelector('.up')!.remove();
+    root.querySelector('b')!.textContent = problem;
+    sub.remove();
     setTimeout(() => host.remove(), seconds * 1000);
   }
   root.querySelector('.x')?.addEventListener('click', () => {

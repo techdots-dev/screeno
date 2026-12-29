@@ -78,7 +78,7 @@ reopen the browser. Without this, Screen mode fails (Tab and Camera modes are no
    - **Camera** records only your camera and microphone.
 3. Optional: choose a **Microphone** and a **Camera**. The first time, pick "Allow microphone access" or "Allow camera
    access", and press Allow when the browser asks.
-4. Press **Start recording**. The panel closes and the toolbar icon turns red and counts the seconds.
+4. Press **Start recording**. The panel closes and the toolbar icon blinks red and counts the seconds.
 5. Press the **toolbar icon again to stop**. Your recording opens in a new tab (the recording page) and the file is saved
    to your Downloads folder, named like `Screeno 2026-12-13 10.15.30.mp4`.
 
@@ -122,7 +122,7 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
 
 - **Google Meet:** when you open a meeting, Screeno asks "Do you want to record this meeting?" at the top right. **Click the
   Screeno button in the toolbar** (or press `Alt+Shift+R`) and it starts at once, with everyone's sound and your own
-  microphone. A small bubble under the button says how to stop, and tells you if your voice is missing. Click the button
+  microphone. The icon blinks red while it records. If your voice is missing, a small bubble under the button says why. Click the button
   again to stop. The recording also stops and saves by itself when the tab leaves the meeting's page or is closed.
   Screeno uses the microphone you chose in the panel, or your default one if you never chose; **No microphone** is
   respected. Muting yourself in Meet does not mute the recording. The cross hides the question for that meeting, and the
@@ -241,7 +241,7 @@ are checked by hand with the list below.
 
 **Tab mode**
 
-- [ ] On a page with a playing video, click the icon: the panel opens on the page. Start recording: the panel closes, the icon turns red, the badge counts.
+- [ ] On a page with a playing video, click the icon: the panel opens on the page. Start recording: the panel closes, the icon blinks red once a second, the badge counts. Paused: the icon is steady. Stopped: it is grey again, also on a tab the recording was moved to.
 - [ ] The tab stays audible while recording.
 - [ ] Click the icon: the recording stops, the recording page opens, the file plays and seeking works, and "Saved to Downloads" appears with no dialog.
 - [ ] Show in folder opens the file. The name is `Screeno YYYY-MM-DD HH.mm.ss.mp4`. Copy file path puts the full path on the clipboard.
@@ -267,7 +267,7 @@ are checked by hand with the list below.
 - [ ] The same with `Alt+Shift+R`.
 - [ ] With Screeno not pinned, the prompt mentions the puzzle icon.
 - [ ] With no microphone allowed yet: the browser asks on the Meet page, with no extra window. Allow: recording starts by itself and your voice is in the video. Block: it records without your voice.
-- [ ] The bubble under the Screeno button opens after the start, is not in the video, and one click on the button still stops the recording. With the microphone blocked, or No microphone chosen, it says that your voice is missing.
+- [ ] With the microphone blocked, or No microphone chosen, a bubble under the Screeno button says that your voice is missing. It is not in the video, and one click on the button still stops the recording. With a working microphone there is no bubble.
 - [ ] Press Leave in Meet: note when the recording stops and saves. Reloading the meeting does not stop it.
 - [ ] Press the cross: the prompt stays away for that meeting, and the Screeno button opens the panel.
 - [ ] Reload Screeno with a meeting open: the prompt shows there and works.

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Screeno is recording</title>
+    <title>Your voice is not recorded</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -17,21 +17,16 @@
           sans-serif;
       }
       p {
-        margin: 4px 0 0;
+        margin: 0;
       }
       #voice {
-        margin-top: 8px;
-        padding-top: 8px;
-        border-top: 1px solid light-dark(#e4e4e7, #3f3f46);
         color: light-dark(#92400e, #fbbf24);
       }
     </style>
   </head>
   <body>
     <main role="status">
-      <strong>Recording this meeting</strong>
-      <p>Click the Screeno button to stop.</p>
-      <p id="voice" hidden></p>
+      <p id="voice"></p>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>

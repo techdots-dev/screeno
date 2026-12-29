@@ -7,7 +7,7 @@ import { setCameraBubble } from './camera-bubble';
 import { getLocal, getSession, setSession } from '@/lib/storage';
 import { privateFileName, type Mode, type Session } from '@/lib/types';
 import { closeOffscreenIfIdle, ensureOffscreen } from './offscreen';
-import { showIdle, showRecording } from './icon';
+import { followIcon, iconPath, showIdle, showRecording } from './icon';
 import { openPanelOnActiveTab } from './panel';
 import { removeMeetPrompts, showMeetNote, startMeeting } from './meet-prompt';
 import { recordingPageUrl, saveRecording } from './saving';
@@ -139,12 +139,6 @@ export async function startRecording(req: {
  * with an arrow and a tooltip: click it to record that tab instead.
  */
 const CUES = 'cueTabs';
-const iconPath = (kind: 'idle' | 'rec' | 'switch') => ({
-  16: `icon/${kind}-16.png`,
-  32: `icon/${kind}-32.png`,
-  48: `icon/${kind}-48.png`,
-  128: `icon/${kind}-128.png`,
-});
 
 export async function updateTabCue(tabId: number) {
   const s = await getSession();
@@ -157,7 +151,10 @@ export async function updateTabCue(tabId: number) {
     if (other) {
       // The banner when it is on and works on this page. Otherwise the button itself changes.
       const banner = (await bannerAllowed()) && (await showBanner(tabId));
-      if (!banner) await chrome.action.setIcon({ tabId, path: iconPath('switch') });
+      if (!banner) {
+        await followIcon(tabId, false);
+        await chrome.action.setIcon({ tabId, path: iconPath('switch') });
+      }
       await chrome.action.setTitle({ tabId, title: 'Screeno: click to record this tab instead' });
       const marked = ((await chrome.storage.session.get(CUES))[CUES] as number[] | undefined) ?? [];
       if (!marked.includes(tabId)) await chrome.storage.session.set({ [CUES]: [...marked, tabId] });
@@ -175,6 +172,7 @@ export async function updateTabCue(tabId: number) {
 async function clearCue(tabId: number, kind: 'idle' | 'rec') {
   await removeBanner(tabId);
   await chrome.action.setIcon({ tabId, path: iconPath(kind) });
+  await followIcon(tabId, true);
   await chrome.action.setTitle({
     tabId,
     title: chrome.runtime.getManifest().action?.default_title ?? 'Screeno',
