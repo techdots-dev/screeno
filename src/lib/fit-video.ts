@@ -20,6 +20,7 @@ const FIRST_MS = 1000;
 
 /** A new reader makes the browser send the picture of a still page once more, to all readers. */
 function askForPicture(track: MediaStreamTrack) {
+  if (track.readyState !== 'live') return;
   const extra = track.clone();
   const reader = new MediaStreamTrackProcessor({
     track: extra,
@@ -59,6 +60,7 @@ export function fitVideoTrack(
   let lastOut = -frameDuration;
   let rebase = false;
   let lastAt = performance.now(); // when the last frame went out, on the wall clock
+  let waiting = true; // the current source has not given any picture yet
   let blank = false; // black was sent, because the source had not given any picture yet
   let output: TransformStreamDefaultController<VideoFrame> | null = null;
 
@@ -75,8 +77,8 @@ export function fitVideoTrack(
   // it writes nothing at all, not even the sound. So the last picture is sent again now and then.
   const repeat = setInterval(() => {
     const idle = performance.now() - lastAt;
+    if (waiting) askForPicture(current);
     if (!canvas) {
-      askForPicture(current);
       if (idle < FIRST_MS) return;
       // Still nothing: black keeps the sound, and the real picture replaces it when it comes.
       const { width, height } = current.getSettings();
@@ -100,6 +102,7 @@ export function fitVideoTrack(
         output = controller;
       },
       transform(frame, controller) {
+        waiting = false;
         try {
           if (rebase) {
             offset = lastOut + frameDuration - frame.timestamp;
@@ -151,6 +154,7 @@ export function fitVideoTrack(
       old.stop();
       // The old pipe ends when its track stops. Only then is the output free for the next source.
       await pipe.catch(() => {});
+      waiting = true;
       pipe = run(next);
     },
     stop: () => {
