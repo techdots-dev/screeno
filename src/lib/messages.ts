@@ -27,8 +27,6 @@ export interface BackgroundApi {
     req: { tabId: number };
     res: { ok: boolean; cancelled?: boolean; error?: string };
   };
-  /** From the prompt on Google Meet: start recording it. */
-  'meet-record': { req: Record<string, never>; res: { ok: boolean } };
   /** From the microphone question on Google Meet: it was answered, so start now. */
   'meet-mic-answered': { req: Record<string, never>; res: { ok: boolean } };
   /** From the prompt on Google Meet: do not ask again for this meeting. */
@@ -94,8 +92,6 @@ export interface RecorderApi {
       /** Tab mode only. Screen mode opens the browser's picker in the recorder. */
       streamId: string;
       withAudio: boolean;
-      /** Screen mode: list tabs first in the picker, and do not start without the tab's sound. */
-      preferTab?: boolean;
       micDeviceId: string;
       cameraDeviceId: string;
       quality: Quality;

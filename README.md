@@ -120,13 +120,12 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
   | 1440p   | 2560x1440 | 16 Mbps       | 7.3 GB         |
   | 4K      | 3840x2160 | 32 Mbps       | 14.5 GB        |
 
-- **Google Meet:** when you open a meeting, Screeno asks "Do you want to record this meeting?" at the top. **Start recording** records everyone's
-  sound and your own microphone (the one chosen in Screeno, or your default one). The browser may show its share window
-  first: pick the Meet tab and keep "Also share tab audio" on. To skip that window, click the Screeno button in the
-  toolbar (or press `Alt+Shift+R`), which always starts at once. Click it again to stop. Muting yourself in Meet does
-  not mute the recording. The cross hides the button for that meeting, and the Screeno button then opens the panel,
-  where you can record without a microphone. **Settings > Offer to record Google Meet** turns it off for good. Tell the
-  others before you record them: Google Meet does not know that Screeno is recording.
+- **Google Meet:** when you open a meeting, Screeno asks "Do you want to record this meeting?" at the top right. **Click the
+  Screeno button in the toolbar** (or press `Alt+Shift+R`) and it starts at once, with everyone's sound and your own
+  microphone (the one chosen in Screeno, or your default one). Click it again to stop. Muting yourself in Meet does not
+  mute the recording. The cross hides the question for that meeting, and the Screeno button then opens the panel, where
+  you can record without a microphone. **Settings > Offer to record Google Meet** turns it off for good. Tell the others
+  before you record them: Google Meet does not know that Screeno is recording.
 - **Settings > Appearance:** System, Light or Dark.
 - **Settings > Transcribe automatically:** off by default. Switch it on to get a transcript after every recording.
 - **Settings > Something wrong?** Report a problem (see below).
@@ -261,10 +260,10 @@ are checked by hand with the list below.
 
 **Google Meet prompt**
 
-- [ ] Open a real meeting, with no setting changed: the prompt shows at the top and does not cover Meet's buttons.
+- [ ] Open a real meeting, with no setting changed: the prompt shows at the top right and does not cover Meet's buttons.
 - [ ] Click the Screeno button: recording starts at once with no other window. The prompt is not in the video, and both the others and you are heard. You still hear the others while recording.
-- [ ] The same with `Alt+Shift+R`, and with **Start recording** on a tab where the Screeno button was used before.
-- [ ] **Start recording** on a fresh tab: the share window opens. With tab audio on, everyone is heard. With it off, nothing is recorded and the prompt says why.
+- [ ] The same with `Alt+Shift+R`.
+- [ ] With Screeno not pinned, the prompt mentions the puzzle icon.
 - [ ] With no microphone allowed yet: the browser asks on the Meet page, with no extra window. Allow: recording starts by itself and your voice is in the video. Block: it records without your voice.
 - [ ] Press the cross: the prompt stays away for that meeting, and the Screeno button opens the panel.
 - [ ] Reload Screeno with a meeting open: the prompt shows there and works.
