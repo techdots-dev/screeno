@@ -15,6 +15,25 @@ export function supportsFitVideo(): boolean {
 
 /** How long a picture may stay unchanged before it is sent again. */
 const REPEAT_MS = 500;
+/** How long to wait for the very first picture before recording goes on without one. */
+const FIRST_MS = 1000;
+
+/** A new reader makes the browser send the picture of a still page once more, to all readers. */
+function askForPicture(track: MediaStreamTrack) {
+  const extra = track.clone();
+  const reader = new MediaStreamTrackProcessor({
+    track: extra,
+  } as never).readable.getReader() as ReadableStreamDefaultReader<VideoFrame>;
+  const done = setTimeout(() => extra.stop(), REPEAT_MS);
+  reader
+    .read()
+    .then((r) => r.value?.close())
+    .catch(() => {})
+    .finally(() => {
+      clearTimeout(done);
+      extra.stop();
+    });
+}
 
 export function fitVideoTrack(
   source: MediaStreamTrack,
@@ -39,13 +58,31 @@ export function fitVideoTrack(
   let offset = 0;
   let lastOut = -frameDuration;
   let rebase = false;
-  let lastAt = 0; // when the last frame went out, on the wall clock
+  let lastAt = performance.now(); // when the last frame went out, on the wall clock
+  let blank = false; // black was sent, because the source had not given any picture yet
   let output: TransformStreamDefaultController<VideoFrame> | null = null;
 
+  const makeCanvas = (w: number, h: number) => {
+    const first = fitRect(w, h, size.width, size.height);
+    outW = Math.max(2, first.w - (first.w % 2));
+    outH = Math.max(2, first.h - (first.h % 2));
+    canvas = new OffscreenCanvas(outW, outH);
+    ctx = canvas.getContext('2d', { alpha: false })!;
+  };
+
+  let current = source;
   // A page that does not move gives no new frames. The recorder needs one after it has started, or
   // it writes nothing at all, not even the sound. So the last picture is sent again now and then.
   const repeat = setInterval(() => {
     const idle = performance.now() - lastAt;
+    if (!canvas) {
+      askForPicture(current);
+      if (idle < FIRST_MS) return;
+      // Still nothing: black keeps the sound, and the real picture replaces it when it comes.
+      const { width, height } = current.getSettings();
+      makeCanvas(width || size.width, height || size.height);
+      blank = true;
+    }
     if (!canvas || !output || idle < REPEAT_MS) return;
     const frame = new VideoFrame(canvas, { timestamp: lastOut + idle * 1000 });
     try {
@@ -72,13 +109,13 @@ export function fitVideoTrack(
           // Cap at 30 fps: drop frames that arrive sooner than one frame interval.
           if (frame.timestamp - lastTs < frameDuration * 0.9) return;
           lastTs = frame.timestamp;
-          if (!canvas || !ctx) {
-            const first = fitRect(frame.displayWidth, frame.displayHeight, size.width, size.height);
-            outW = Math.max(2, first.w - (first.w % 2));
-            outH = Math.max(2, first.h - (first.h % 2));
-            canvas = new OffscreenCanvas(outW, outH);
-            ctx = canvas.getContext('2d', { alpha: false })!;
+          if (blank) {
+            // The first real picture. Its clock is lined up with the black that came before it.
+            offset = lastOut + (performance.now() - lastAt) * 1000 - frame.timestamp;
+            blank = false;
           }
+          if (!canvas || !ctx) makeCanvas(frame.displayWidth, frame.displayHeight);
+          if (!ctx || !canvas) return;
           const r = fitRect(frame.displayWidth, frame.displayHeight, outW, outH);
           if (r.w !== outW || r.h !== outH) {
             ctx.fillStyle = '#000';
@@ -95,7 +132,6 @@ export function fitVideoTrack(
       },
     });
 
-  let current = source;
   const run = (track: MediaStreamTrack) => {
     const processor = new MediaStreamTrackProcessor({ track } as never);
     // preventClose: the output track must outlive each source.
