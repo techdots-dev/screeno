@@ -29,3 +29,7 @@ that is needed.
 ## Optional banner on other tabs
 
 If you turn on **Show a banner on other tabs** in Settings, the browser asks for access to all sites. Screeno uses it only to show a small notice at the bottom of other tabs while a tab recording runs. It does not read page content, and nothing is sent anywhere. Turning the setting off gives the access back.
+
+## Optional Google Meet prompt
+
+If you turn on **Offer to record Google Meet** in Settings, the browser asks for access to meet.google.com. Screeno uses it only to notice that a meeting is open and to show a small prompt there. It does not read the meeting, its chat or who is in it, and nothing is sent anywhere. Meetings where you closed the prompt are remembered only until the browser closes. Turning the setting off gives the access back.

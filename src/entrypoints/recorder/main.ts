@@ -42,7 +42,7 @@ listenRecorder({
           ? await openCapture('tab', m.streamId, m.withAudio, spec)
           : m.mode === 'camera'
             ? await openCamera(m.cameraDeviceId, spec)
-            : await openDisplay();
+            : await openDisplay(m.preferTab);
     } catch (e) {
       const err = e as DOMException;
       // Closing the picker without choosing is not an error.

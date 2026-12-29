@@ -69,3 +69,12 @@ The circle is placed in a miniature of the frame in the panel (Record view and t
 - If it cannot be reopened, the video goes on, the panel says the microphone was disconnected, and `mic-lost` is written to the local error log once.
 - Echo cancellation and noise suppression stay on. Without them the tab's sound, played through speakers, would be recorded a second time through the microphone.
 - Tested with simulated microphones (`tests/e2e/mic-reconnect.spec.ts`). A real device being unplugged is in the README manual checklist.
+
+## Google Meet prompt
+
+- Off by default. It asks for `https://meet.google.com/*` when switched on, a part of the `<all_urls>` that is already an optional permission, so the default install is unchanged. Chosen over a manifest content script, which would need site access for everyone.
+- **Record** opens the browser's share window (`getDisplayMedia`, tabs listed first), not `tabCapture`: a click inside a page does not count as using the extension on that tab, even with site access. The cost is one more pick, and the others are heard only if tab audio is on, so the prompt says so.
+- A meeting is recognised by its address (`/abc-defg-hij`) only. Meet's page is never read: its markup changes often, and not reading it is easier to promise. So the prompt also shows on the screen before joining.
+- Tab audio does not contain your own voice. With no microphone chosen, the prompt says that your voice will be missing.
+- Every prompt is removed before any recording starts. It comes back if the share window is closed.
+- Turning off the banner on other tabs removes `<all_urls>`, which can take the Meet access with it, so the Meet access is asked for again at that moment.

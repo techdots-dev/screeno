@@ -25,7 +25,7 @@ These come first. A feature that breaks one of them does not ship.
    A problem with the microphone, the camera or the transcript never stops the video.
 3. **No limits.** No cap on length or size and no watermark. Free disk space is the only limit.
 4. **Few permissions.** Only what a feature needs. Access to all sites is optional, off by default, and given back when
-   the banner is turned off.
+   the banner is turned off. The Google Meet prompt asks for that one site, in the same way.
 5. **Problems are said out loud.** If something is not being recorded, the panel says so.
 
 ## What it does today
@@ -39,6 +39,7 @@ These come first. A feature that breaks one of them does not ship.
 | Quality     | 720p, 1080p (default), 1440p or 4K at 30 fps. MP4 where supported, otherwise WebM                  |
 | Library     | Preview, rename, search, show in folder, delete, and recovery of interrupted recordings            |
 | Transcripts | English, written on your computer when you ask, or automatically if switched on in Settings        |
+| Meetings    | An optional prompt to record when you open a Google Meet meeting                                   |
 | Help        | First-run guide, and Report a problem, which the user reads before sending                         |
 
 ## Not planned

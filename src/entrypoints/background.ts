@@ -3,6 +3,12 @@ import { installErrorLog } from '@/lib/diagnostics';
 import { onTranscribeDone, onTranscribeUpdate, requestTranscript } from '@/background/transcribe';
 import { getSession } from '@/lib/storage';
 import { openPanel } from '@/background/panel';
+import {
+  dismissMeetPrompt,
+  onMeetSetting,
+  recordMeeting,
+  updateMeetPrompt,
+} from '@/background/meet-prompt';
 import { setCameraBubble } from '@/background/camera-bubble';
 import {
   onMicState,
@@ -42,6 +48,11 @@ export default defineBackground({
       stop: () => stopRecording(),
       'switch-tab': (m) => switchRecordingTab(m.tabId),
       'switch-picker': (m) => switchRecordingByPicker(m.tabId),
+      'meet-record': () => recordMeeting(),
+      'meet-dismiss': async (_m, sender) => {
+        await dismissMeetPrompt(sender.tab?.url);
+        return { ok: true };
+      },
       pause: () => pauseRecording(),
       resume: () => resumeRecording(),
       'save-recording': (m) => saveRecording(m.id),
@@ -101,13 +112,18 @@ export default defineBackground({
     // A cue on tabs other than the recorded one, so there is a way to move the recording there.
     chrome.tabs.onActivated.addListener((a) => void updateTabCue(a.tabId));
     // A page load wipes the banner and the per-tab icon, so put the cue back.
-    chrome.tabs.onUpdated.addListener((tabId, info) => {
+    chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
       if (info.status === 'complete') void updateTabCue(tabId);
+      // Meet opens a meeting without loading a new page, so a changed address counts too.
+      if (info.status === 'complete' || info.url) void updateMeetPrompt(tabId, tab.url);
     });
     chrome.windows.onFocusChanged.addListener(async (windowId) => {
       if (windowId === chrome.windows.WINDOW_ID_NONE) return;
       const [t] = await chrome.tabs.query({ active: true, windowId });
       if (t?.id !== undefined) await updateTabCue(t.id);
+    });
+    chrome.storage.local.onChanged.addListener((c) => {
+      if (c.meetPrompt) void onMeetSetting(c.meetPrompt.newValue === true);
     });
     chrome.commands.onCommand.addListener((c) => {
       if (c === 'toggle-recording') void toggleFromHotkey();

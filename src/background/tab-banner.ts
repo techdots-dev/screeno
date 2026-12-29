@@ -7,6 +7,7 @@
  * only when the user turns the banner on in Settings, and given back when they turn it off.
  */
 import { getLocal } from '@/lib/storage';
+import { PILL_CSS } from './pill-style';
 
 export const ALL_SITES = { origins: ['<all_urls>'] };
 
@@ -18,7 +19,11 @@ export async function bannerAllowed(): Promise<boolean> {
 
 export async function showBanner(tabId: number): Promise<boolean> {
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, func: addBanner, args: [tabId] });
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: addBanner,
+      args: [tabId, PILL_CSS],
+    });
     return true;
   } catch {
     // Browser pages, the web store and closed tabs cannot be changed.
@@ -40,7 +45,7 @@ function dropBanner() {
 }
 
 /** Runs inside the page. Must be self-contained. */
-function addBanner(tabId: number) {
+function addBanner(tabId: number, css: string) {
   const id = 'screeno-banner';
   if (document.getElementById(id)) return;
   const host = document.createElement('div');
@@ -51,28 +56,7 @@ function addBanner(tabId: number) {
   const root = host.attachShadow({ mode: 'closed' });
   // Static text only: nothing from the page or the recording goes into this markup.
   root.innerHTML = `
-<style>
-  .pill{pointer-events:auto;display:flex;align-items:center;gap:12px;max-width:min(92vw,560px);
-    padding:10px 10px 10px 14px;border-radius:999px;background:#18181b;color:#fafafa;
-    border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 40px rgba(0,0,0,.35);
-    font:13px/1.35 system-ui,-apple-system,'Segoe UI',sans-serif;animation:in .22s ease-out}
-  @keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-  @media (prefers-reduced-motion:reduce){.pill{animation:none}.dot{animation:none!important}}
-  .ring{flex:none;width:22px;height:22px}
-  .dot{animation:pulse 1.6s ease-in-out infinite;transform-origin:center}
-  @keyframes pulse{50%{opacity:.35}}
-  .txt{display:flex;flex-direction:column;min-width:0}
-  b{font-weight:600}
-  .sub{color:#a1a1aa;font-size:12px}
-  .go{all:unset;cursor:pointer;flex:none;padding:7px 13px;border-radius:999px;background:#fafafa;
-    color:#18181b;font-weight:600;font-size:12.5px;white-space:nowrap}
-  .go:hover{background:#e4e4e7}
-  .go:focus-visible{outline:2px solid #fff;outline-offset:2px}
-  .x{all:unset;cursor:pointer;flex:none;width:26px;height:26px;border-radius:50%;
-    display:flex;align-items:center;justify-content:center;color:#a1a1aa}
-  .x:hover{background:rgba(255,255,255,.12);color:#fff}
-  .x:focus-visible{outline:2px solid #fff}
-</style>
+<style>${css}</style>
 <div class="pill" role="status" aria-live="polite">
   <svg class="ring" viewBox="0 0 24 24" aria-hidden="true">
     <circle cx="12" cy="12" r="9.2" fill="none" stroke="#dc2626" stroke-width="2.6"/>

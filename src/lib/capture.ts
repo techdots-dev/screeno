@@ -45,9 +45,12 @@ export async function openMicrophone(deviceId: string): Promise<MediaStream> {
  * (reason DISPLAY_MEDIA). The picker appears over the page you are on. The "Share audio"
  * tick box in that picker decides whether system audio is included.
  */
-export async function openDisplay(): Promise<MediaStream> {
+export async function openDisplay(preferTab = false): Promise<MediaStream> {
   return navigator.mediaDevices.getDisplayMedia({
-    video: { frameRate: { ideal: OUT_FPS, max: OUT_FPS } },
+    video: {
+      frameRate: { ideal: OUT_FPS, max: OUT_FPS },
+      ...(preferTab ? { displaySurface: 'browser' } : {}),
+    },
     audio: true,
   });
 }

@@ -9,6 +9,7 @@ import { privateFileName, type Mode, type Session } from '@/lib/types';
 import { closeOffscreenIfIdle, ensureOffscreen } from './offscreen';
 import { showIdle, showRecording } from './icon';
 import { openPanelOnActiveTab } from './panel';
+import { removeMeetPrompts } from './meet-prompt';
 import { recordingPageUrl, saveRecording } from './saving';
 import { enqueueTranscript } from './transcribe';
 import { logError } from '@/lib/diagnostics';
@@ -27,8 +28,10 @@ export async function startRecording(req: {
   micDeviceId: string;
   cameraDeviceId: string;
   tabId?: number;
+  preferTab?: boolean;
 }): Promise<StartResult> {
   if (await getSession()) return { ok: false, error: 'A recording is already running.' };
+  await removeMeetPrompts();
 
   let streamId = '';
   const withAudio = true;
@@ -83,6 +86,7 @@ export async function startRecording(req: {
       mode: req.mode,
       streamId,
       withAudio,
+      preferTab: req.preferTab,
       micDeviceId: req.micDeviceId,
       cameraDeviceId: req.cameraDeviceId,
       quality: await getLocal('quality'),

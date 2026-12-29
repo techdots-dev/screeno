@@ -120,6 +120,11 @@ With a camera selected in Tab or Screen mode, a round live video appears on the 
   | 1440p   | 2560x1440 | 16 Mbps       | 7.3 GB         |
   | 4K      | 3840x2160 | 32 Mbps       | 14.5 GB        |
 
+- **Settings > Offer to record Google Meet** (off by default) shows a small "Record this meeting?" prompt when you open a
+  meeting. **Record** opens the browser's share window: pick the Meet tab and keep its tab audio on, or the others will
+  not be heard. Your own voice is included only if you have chosen a microphone in Screeno. The cross hides the prompt
+  for that meeting. Turning it on asks the browser for access to meet.google.com only; turning it off gives it back.
+  Tell the others before you record them: Google Meet does not know that Screeno is recording.
 - **Settings > Appearance:** System, Light or Dark.
 - **Settings > Transcribe automatically:** off by default. Switch it on to get a transcript after every recording.
 - **Settings > Something wrong?** Report a problem (see below).
@@ -228,7 +233,7 @@ are checked by hand with the list below.
 **Setup**
 
 - [ ] Load unpacked as in Install. The toolbar icon is the grey ring.
-- [ ] `chrome://extensions` lists exactly these permissions: tabCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. No site access (the all-sites access is optional and only appears if you turn on the banner in Settings).
+- [ ] `chrome://extensions` lists exactly these permissions: tabCapture, offscreen, activeTab, storage, unlimitedStorage, downloads, scripting. No site access (access to all sites, or to meet.google.com, is optional and only appears if you turn on the banner or the Google Meet prompt in Settings).
 
 **Tab mode**
 
@@ -250,6 +255,14 @@ are checked by hand with the list below.
 - [ ] Start recording: the browser's picker opens over the page. Cancel: nothing starts.
 - [ ] Pick a screen, window or tab. Stop sharing from the browser bar: the file saves.
 - [ ] Mac without Screen Recording permission: the message names the System Settings steps.
+
+**Google Meet prompt**
+
+- [ ] Turn it on in Settings: the browser asks for meet.google.com only. Open a real meeting: the prompt shows at the top and does not cover Meet's buttons.
+- [ ] Press Record and pick the Meet tab with tab audio on: the prompt is not in the video, and both the others and your microphone are heard.
+- [ ] Close the share window without choosing: the prompt comes back. Press the cross: it stays away for that meeting.
+- [ ] Turn it off: the prompt goes away and the site access is gone from the extensions page.
+- [ ] With the banner and the Meet prompt both on, turn the banner off: the Meet prompt still works or says it is off.
 
 **Microphone**
 
