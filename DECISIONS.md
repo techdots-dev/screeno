@@ -93,3 +93,5 @@ The circle is placed in a miniature of the frame in the panel (Record view and t
 ## Still pages
 
 - A page that does not move gives one frame. If it arrived before `MediaRecorder` had started, the recorder waited for the next one and wrote an empty file, without the sound too (found by CI on Linux). `fitVideoTrack` now sends the last picture again after half a second without a new one.
+- Sometimes the one picture of a still tab never arrives, and there is nothing to repeat. Measured on Linux CI: 16 of 60 recordings of a still page were empty. Opening a second reader on a clone of the track makes the browser send the picture again; with that, 60 of 60 were good. After a second without any picture, black is recorded so the sound is kept.
+- The recorder also waits for the first sound. A WebM recording with no sound source connected (a screen without audio and no microphone) was empty; MP4 was not. A constant silent source is always connected.

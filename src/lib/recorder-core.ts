@@ -100,6 +100,11 @@ export class RecorderCore {
     this.ctx = new AudioContext();
     const dest = this.ctx.createMediaStreamDestination();
     this.dest = dest;
+    // Constant silence. Without any sound arriving, a WebM recorder waits for it and writes nothing.
+    const silence = this.ctx.createConstantSource();
+    silence.offset.value = 0;
+    silence.connect(dest);
+    silence.start();
     const inputs: AudioNode[] = [];
     if (source.getAudioTracks().length > 0) {
       const src = this.ctx.createMediaStreamSource(new MediaStream(source.getAudioTracks()));

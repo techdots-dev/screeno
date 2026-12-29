@@ -224,6 +224,7 @@ async function loudest(meet: Page, stop: () => Promise<void>) {
   await stop();
   const rec = await opened;
   await expect(rec.getByText('Saved to Downloads.')).toBeVisible({ timeout: 20_000 });
+  await expect(rec.locator('video')).toHaveAttribute('src', /^blob:/);
   return rec.evaluate(async () => {
     const video = document.createElement('video');
     video.src = document.querySelector('video')!.src;
