@@ -28,6 +28,7 @@ export async function startRecording(req: {
   micDeviceId: string;
   cameraDeviceId: string;
   tabId?: number;
+  preferTab?: boolean;
 }): Promise<StartResult> {
   if (await getSession()) return { ok: false, error: 'A recording is already running.' };
   await removeMeetPrompts();
@@ -85,6 +86,7 @@ export async function startRecording(req: {
       mode: req.mode,
       streamId,
       withAudio,
+      preferTab: req.preferTab,
       micDeviceId: req.micDeviceId,
       cameraDeviceId: req.cameraDeviceId,
       quality: await getLocal('quality'),

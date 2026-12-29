@@ -127,7 +127,7 @@ test('turning off the banner asks for Google Meet again, and shows when that is 
  * click handler where the test can call it, and a flag stands in for the access a real click gives.
  */
 async function meetingWithSound(
-  o: { mic: boolean; capture: boolean },
+  o: { mic: boolean; capture: boolean; noSound?: boolean },
   run: (meet: Page, panel: Page, clickToolbar: () => Promise<void>) => Promise<void>,
 ) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'screeno-meet-')));
@@ -140,6 +140,23 @@ async function meetingWithSound(
        e.addListener = (f) => { globalThis.clickToolbar = f; add(f); }; }
      ${fs.readFileSync(worker, 'utf8')}`,
   );
+  if (o.noSound) {
+    // As when "Also share tab audio" is off in the share window.
+    fs.writeFileSync(
+      path.join(ext, 'strip.js'),
+      `const real = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+       navigator.mediaDevices.getDisplayMedia = async (o) => {
+         const s = await real(o);
+         s.getAudioTracks().forEach((t) => { t.stop(); s.removeTrack(t); });
+         return s;
+       };`,
+    );
+    const html = path.join(ext, 'recorder.html');
+    fs.writeFileSync(
+      html,
+      fs.readFileSync(html, 'utf8').replace('<head>', '<head><script src="/strip.js"></script>'),
+    );
+  }
   // An unpacked extension's id is made from its folder.
   const id = [...createHash('sha256').update(ext).digest('hex').slice(0, 32)]
     .map((c) => String.fromCharCode(97 + parseInt(c, 16)))
@@ -162,7 +179,9 @@ async function meetingWithSound(
     args: [
       `--disable-extensions-except=${ext}`,
       `--load-extension=${ext}`,
-      ...(o.capture ? [`--allowlisted-extension-id=${id}`] : []),
+      o.capture
+        ? `--allowlisted-extension-id=${id}`
+        : '--auto-select-tab-capture-source-by-title=Fake meeting',
       '--autoplay-policy=no-user-gesture-required',
       '--use-fake-device-for-media-stream',
       ...(o.mic ? ['--auto-accept-camera-and-microphone-capture'] : []),
@@ -202,63 +221,91 @@ async function meetingWithSound(
 const sessionOf = (panel: Page) =>
   panel.evaluate(async () => (await chrome.storage.session.get('session')).session ?? null);
 
-for (const voice of [true, false]) {
-  test(`one toolbar click records the meeting with its sound, my voice ${voice ? 'on' : 'off'}`, async () => {
+/** Stops with the toolbar button, then plays the saved file and listens, as a person would. */
+async function loudest(meet: Page, stop: () => Promise<void>) {
+  const opened = meet.context().waitForEvent('page', (p) => p.url().includes('recording.html?id='));
+  await stop();
+  const rec = await opened;
+  await expect(rec.getByText('Saved to Downloads.')).toBeVisible({ timeout: 20_000 });
+  return rec.evaluate(async () => {
+    const video = document.createElement('video');
+    video.src = document.querySelector('video')!.src;
+    const ctx = new AudioContext();
+    const ear = ctx.createAnalyser();
+    ctx.createMediaElementSource(video).connect(ear);
+    try {
+      await video.play();
+    } catch (e) {
+      const file = await (await fetch(video.src)).blob();
+      const head = new Uint8Array(await file.slice(0, 48).arrayBuffer());
+      throw new Error(
+        `${String(e)} | ${video.error?.message} | ${file.size} bytes ${file.type} | ${String.fromCharCode(...head).replace(/[^ -~]/g, '.')}`,
+        { cause: e },
+      );
+    }
+    const data = new Float32Array(ear.fftSize);
+    let max = 0;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      ear.getFloatTimeDomainData(data);
+      for (const v of data) max = Math.max(max, Math.abs(v));
+    }
+    return max;
+  });
+}
+
+for (const from of ['toolbar', 'prompt'] as const) {
+  test(`the ${from} button records the meeting at once, with its sound and my voice`, async () => {
     test.setTimeout(60_000);
     await meetingWithSound({ mic: true, capture: true }, async (meet, panel, clickToolbar) => {
-      expect((await part(meet, 'voice'))!.text).toBe('My voice: on');
-      if (!voice) await press(meet, 'voice');
-      await clickToolbar();
-      expect(await sessionOf(panel)).toMatchObject({
-        status: 'recording',
-        mode: 'tab',
-        micOn: voice,
-      });
+      expect((await part(meet, 'txt'))!.text.trim()).toBe('Do you want to record this meeting?');
+      expect((await part(meet, 'go'))!.text).toBe('Start recording');
+      if (from === 'toolbar') await clickToolbar();
+      else await press(meet, 'go');
+      await expect
+        .poll(() => sessionOf(panel), { timeout: 15_000 })
+        .toMatchObject({ status: 'recording', mode: 'tab', micOn: true });
       expect(await part(meet, 'pill')).toBeNull();
       await meet.waitForTimeout(3000);
-      const opened = meet
-        .context()
-        .waitForEvent('page', (p) => p.url().includes('recording.html?id='));
-      await clickToolbar(); // the same button stops it
-      const rec = await opened;
-      await expect(rec.getByText('Saved to Downloads.')).toBeVisible({ timeout: 20_000 });
-      // Plays the file and listens, as a person would.
-      const peak = await rec.evaluate(async () => {
-        const video = document.createElement('video');
-        video.src = document.querySelector('video')!.src;
-        const ctx = new AudioContext();
-        const ear = ctx.createAnalyser();
-        ctx.createMediaElementSource(video).connect(ear);
-        await video.play();
-        const data = new Float32Array(ear.fftSize);
-        let max = 0;
-        for (let i = 0; i < 40; i++) {
-          await new Promise((r) => setTimeout(r, 50));
-          ear.getFloatTimeDomainData(data);
-          for (const v of data) max = Math.max(max, Math.abs(v));
-        }
-        return max;
-      });
-      expect(peak).toBeGreaterThan(0.02);
+      expect(await loudest(meet, clickToolbar)).toBeGreaterThan(0.02);
     });
   });
 }
 
-test('when the meeting cannot start, the prompt says why', async () => {
+test('without direct access the button uses the share window, and the sound is there', async () => {
+  test.setTimeout(60_000);
+  await meetingWithSound({ mic: true, capture: false }, async (meet, panel, clickToolbar) => {
+    await press(meet, 'go');
+    await expect
+      .poll(() => sessionOf(panel), { timeout: 15_000 })
+      .toMatchObject({ status: 'recording', mode: 'screen', noSystemAudio: false });
+    await meet.waitForTimeout(3000);
+    expect(await loudest(meet, clickToolbar)).toBeGreaterThan(0.02);
+  });
+});
+
+test('a meeting shared without its sound does not start, and the prompt says why', async () => {
+  test.setTimeout(60_000);
+  await meetingWithSound({ mic: true, capture: false, noSound: true }, async (meet, panel) => {
+    await press(meet, 'go');
+    await expect
+      .poll(async () => (await part(meet, 'sub'))?.text, { timeout: 15_000 })
+      .toContain('no sound was shared');
+    expect(await sessionOf(panel)).toBeNull();
+    await meet.waitForTimeout(400);
+    await meet.screenshot({ path: path.resolve('test-results/meet-problem.png') });
+  });
+});
+
+test('the microphone is asked for before the first meeting', async () => {
   test.setTimeout(60_000);
   await meetingWithSound({ mic: false, capture: false }, async (meet, panel, clickToolbar) => {
-    const says = async () => (await part(meet, 'sub'))?.text;
-    // My voice is on, but the microphone was never allowed: Screeno asks first.
     const asked = meet.context().waitForEvent('page', (p) => p.url().includes('permissions.html'));
     await clickToolbar();
     await (await asked).close();
-    await expect.poll(says).toContain('Allow the microphone');
-    await meet.waitForTimeout(400);
-    await meet.screenshot({ path: path.resolve('test-results/meet-problem.png') });
-    // Without the access a real click gives, the browser refuses.
-    await press(meet, 'voice');
-    await clickToolbar();
-    await expect.poll(says).toContain('cannot be captured');
+    await expect
+      .poll(async () => (await part(meet, 'sub'))?.text)
+      .toContain('Allow the microphone');
     expect(await sessionOf(panel)).toBeNull();
   });
 });

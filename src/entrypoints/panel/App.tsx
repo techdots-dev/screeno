@@ -803,7 +803,8 @@ export function App() {
               </button>
             </div>
             <p className="text-muted-foreground text-xs">
-              Shows a small prompt when you open a meeting. Tell the others before you record them.
+              Shows a Start recording button when you open a meeting. Your microphone is recorded
+              too, even while you are muted in Meet. Tell the others before you record them.
             </p>
           </div>
           <div className="bg-card flex flex-col gap-2 rounded-2xl border p-3 shadow-sm">

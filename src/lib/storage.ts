@@ -19,8 +19,6 @@ export interface LocalSchema {
   tabBanner: boolean;
   /** Offer to record when a Google Meet meeting is open. */
   offerMeet: boolean;
-  /** Google Meet: record your own voice too. Set from the prompt. */
-  meetVoice: boolean;
   /** Count 3, 2, 1 in the panel before recording starts. */
   countdown: boolean;
   /** The first-run guide has been read. */
@@ -43,7 +41,6 @@ export const DEFAULTS: LocalSchema = {
   autoTranscripts: false,
   tabBanner: false,
   offerMeet: true,
-  meetVoice: true,
   countdown: false,
   welcomed: false,
   recordings: [],

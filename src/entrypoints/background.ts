@@ -49,6 +49,7 @@ export default defineBackground({
       stop: () => stopRecording(),
       'switch-tab': (m) => switchRecordingTab(m.tabId),
       'switch-picker': (m) => switchRecordingByPicker(m.tabId),
+      'meet-record': async (_m, sender) => ({ ok: await startMeeting(sender.tab) }),
       'meet-dismiss': async (_m, sender) => {
         await dismissMeetPrompt(sender.tab?.url);
         return { ok: true };
